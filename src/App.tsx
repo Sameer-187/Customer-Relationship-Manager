@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { CrmProvider, useCrmStore } from './store/useCrmStore';
-import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { HelpModal } from './components/layout/HelpModal';
@@ -18,7 +17,6 @@ import { SettingsView } from './components/views/SettingsView';
 
 const AppShell: React.FC = () => {
   const { activeSection } = useCrmStore();
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const renderSection = () => {
     switch (activeSection) {
@@ -48,15 +46,12 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-dvh bg-[#F8FAFC] text-[#0F172A]">
-      <Sidebar mobileOpen={mobileSidebarOpen} onCloseMobile={() => setMobileSidebarOpen(false)} />
+    <div className="flex min-h-dvh flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <TopBar />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
-          {renderSection()}
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6">
+        {renderSection()}
+      </main>
 
       <CommandPalette />
       <HelpModal />

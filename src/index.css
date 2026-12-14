@@ -52,6 +52,14 @@ dialog[open] {
     position-area: block-end span-inline-start;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
+
+  [popover].nav-dropdown-popover {
+    inset: auto;
+    margin: 0;
+    margin-block-start: 6px;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
 }
 
 @supports not (position-area: block-end) {
@@ -61,6 +69,14 @@ dialog[open] {
     inset-inline-end: 20px;
     inset-block-end: auto;
     inset-inline-start: auto;
+    margin: 0;
+  }
+
+  [popover].nav-dropdown-popover {
+    position: fixed;
+    inset-block-start: 60px;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
     margin: 0;
   }
 }
@@ -112,7 +128,6 @@ dialog[open] {
   outline-offset: -2px;
 }
 
-/* Drive sort icon visibility via th[aria-sort] */
 .crm-table th .sort-icon-asc,
 .crm-table th .sort-icon-desc {
   display: none;
@@ -182,7 +197,6 @@ dialog[open] {
   }
 }
 
-/* Subtle enterprise scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

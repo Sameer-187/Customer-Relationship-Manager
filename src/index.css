@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root {
+  --crm-primary: #172554;
+  --crm-accent: #2563EB;
+  --crm-bg: #F8FAFC;
+  --crm-card: #FFFFFF;
+  --crm-text: #0F172A;
+  --crm-text-muted: #64748B;
+  --crm-border: #E2E8F0;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--crm-text);
+    background-color: var(--crm-bg);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Native <dialog> modal scroll containment (modern-web-guidance: dialog) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Viewport-aware popover positioning with progressive enhancement */
+[popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+@supports (position-area: block-end) {
+  [popover].anchored-popover {
+    inset: auto;
+    margin: 0;
+    margin-block-start: 6px;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover].anchored-popover {
+    position: fixed;
+    inset-block-start: 60px;
+    inset-inline-end: 20px;
+    inset-block-end: auto;
+    inset-inline-start: auto;
+    margin: 0;
+  }
+}
+
+/* Responsive & Accessible Table Wrapper (modern-web-guidance: responsive-table & sortable-table) */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.crm-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.crm-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.crm-table th:has(> button) {
+  padding: 0;
+}
+
+.crm-table th > button {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.625rem 1rem;
+  text-align: left;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.crm-table th > button:hover {
+  color: #0F172A;
+}
+
+.crm-table th > button:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: -2px;
+}
+
+/* Drive sort icon visibility via th[aria-sort] */
+.crm-table th .sort-icon-asc,
+.crm-table th .sort-icon-desc {
+  display: none;
+}
+
+.crm-table th[aria-sort="ascending"] .sort-icon-idle,
+.crm-table th[aria-sort="descending"] .sort-icon-idle {
+  display: none;
+}
+
+.crm-table th[aria-sort="ascending"] .sort-icon-asc {
+  display: inline-flex;
+  color: #2563EB;
+}
+
+.crm-table th[aria-sort="descending"] .sort-icon-desc {
+  display: inline-flex;
+  color: #2563EB;
+}
+
+.sr-only-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (width < 600px) {
+  .crm-table-responsive table,
+  .crm-table-responsive thead,
+  .crm-table-responsive tbody,
+  .crm-table-responsive tr,
+  .crm-table-responsive th,
+  .crm-table-responsive td {
+    display: block;
+  }
+
+  .crm-table-responsive thead {
+    display: none;
+  }
+
+  .crm-table-responsive tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #E2E8F0;
+    border-radius: 0.5rem;
+    background: #FFFFFF;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .crm-table-responsive tbody td,
+  .crm-table-responsive tbody th {
+    padding: 0.375rem 0.25rem !important;
+    border: 0 !important;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .crm-table-responsive tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #64748B;
+  }
+}
+
+/* Subtle enterprise scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

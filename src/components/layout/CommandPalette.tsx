@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Building2, FolderKanban, Kanban, Layers, Search, UserPlus } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
 import { ModalDialog } from '../ui/ModalDialog';
-import { INDUSTRY_LIST } from '../../data/industries';
 import { formatCurrency } from '../../utils/format';
 
 export const CommandPalette: React.FC = () => {
   const {
     commandOpen,
     setCommandOpen,
+    industries,
     customers,
     leads,
     deals,
@@ -22,9 +22,13 @@ export const CommandPalette: React.FC = () => {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matchedWorkspaces = INDUSTRY_LIST.filter(
-      (i) => !q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)
-    ).slice(0, 4);
+    const industryList = Object.values(industries);
+
+    const matchedWorkspaces = industryList
+      .filter(
+        (i) => !q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)
+      )
+      .slice(0, 4);
 
     const matchedCustomers = customers
       .filter(
@@ -71,7 +75,7 @@ export const CommandPalette: React.FC = () => {
       matchedLeads,
       matchedProjects,
     };
-  }, [query, customers, deals, leads, projects]);
+  }, [query, industries, customers, deals, leads, projects]);
 
   const closeAndGo = (fn: () => void) => {
     fn();
@@ -89,21 +93,21 @@ export const CommandPalette: React.FC = () => {
     >
       <div className="space-y-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#64748B]" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#415A77]" />
           <input
             type="search"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search customers, leads, deals, projects, or industries..."
-            className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] py-2.5 pr-4 pl-10 text-sm text-[#0F172A] focus:border-[#2563EB] focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] py-2.5 pr-4 pl-10 text-sm text-[#0D1B2A] placeholder:text-[#415A77] focus:border-[#415A77] focus:outline-none"
           />
         </div>
 
         <div className="max-h-80 space-y-4 overflow-y-auto pr-1">
           {results.matchedWorkspaces.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#415A77]">
                 Industry Workspaces
               </div>
               <div className="space-y-1">
@@ -118,13 +122,13 @@ export const CommandPalette: React.FC = () => {
                         setActiveSection('workspaces');
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[#D4C4A8]/45"
                   >
-                    <span className="flex items-center gap-2.5 font-medium text-[#0F172A]">
-                      <Layers className="h-4 w-4 text-[#2563EB]" />
+                    <span className="flex items-center gap-2.5 font-medium text-[#0D1B2A]">
+                      <Layers className="h-4 w-4" style={{ color: w.accentHex }} />
                       {w.name}
                     </span>
-                    <span className="text-xs text-[#64748B]">Open Workspace →</span>
+                    <span className="text-xs font-semibold text-[#415A77]">Open →</span>
                   </button>
                 ))}
               </div>
@@ -133,7 +137,7 @@ export const CommandPalette: React.FC = () => {
 
           {results.matchedCustomers.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#415A77]">
                 Customers
               </div>
               <div className="space-y-1">
@@ -147,16 +151,16 @@ export const CommandPalette: React.FC = () => {
                         setActiveSection('customers');
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[#D4C4A8]/45"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Building2 className="h-4 w-4 text-[#172554]" />
+                      <Building2 className="h-4 w-4 text-[#415A77]" />
                       <span>
-                        <span className="font-medium text-[#0F172A]">{c.name}</span>
-                        <span className="ml-2 text-xs text-[#64748B]">{c.primaryContact}</span>
+                        <span className="font-medium text-[#0D1B2A]">{c.name}</span>
+                        <span className="ml-2 text-xs text-[#415A77]">{c.primaryContact}</span>
                       </span>
                     </span>
-                    <span className="text-xs font-medium text-[#0F172A] tabular-nums">
+                    <span className="text-xs font-semibold text-[#0D1B2A] tabular-nums">
                       {formatCurrency(c.annualValue, 'INR')}
                     </span>
                   </button>
@@ -167,7 +171,7 @@ export const CommandPalette: React.FC = () => {
 
           {results.matchedDeals.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#415A77]">
                 Sales Pipeline Deals
               </div>
               <div className="space-y-1">
@@ -181,16 +185,16 @@ export const CommandPalette: React.FC = () => {
                         setActiveSection('pipeline');
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[#D4C4A8]/45"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Kanban className="h-4 w-4 text-[#2563EB]" />
+                      <Kanban className="h-4 w-4 text-[#778D7A]" />
                       <span>
-                        <span className="font-medium text-[#0F172A]">{d.title}</span>
-                        <span className="ml-2 text-xs text-[#64748B]">{d.stage}</span>
+                        <span className="font-medium text-[#0D1B2A]">{d.title}</span>
+                        <span className="ml-2 text-xs text-[#415A77]">{d.stage}</span>
                       </span>
                     </span>
-                    <span className="text-xs font-medium text-[#0F172A] tabular-nums">
+                    <span className="text-xs font-semibold text-[#1B263B] tabular-nums">
                       {formatCurrency(d.value, 'INR')}
                     </span>
                   </button>
@@ -201,7 +205,7 @@ export const CommandPalette: React.FC = () => {
 
           {results.matchedLeads.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#415A77]">
                 Leads
               </div>
               <div className="space-y-1">
@@ -215,16 +219,16 @@ export const CommandPalette: React.FC = () => {
                         setActiveSection('leads');
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[#D4C4A8]/45"
                   >
                     <span className="flex items-center gap-2.5">
-                      <UserPlus className="h-4 w-4 text-[#64748B]" />
+                      <UserPlus className="h-4 w-4 text-[#415A77]" />
                       <span>
-                        <span className="font-medium text-[#0F172A]">{l.company}</span>
-                        <span className="ml-2 text-xs text-[#64748B]">{l.contactName}</span>
+                        <span className="font-medium text-[#0D1B2A]">{l.company}</span>
+                        <span className="ml-2 text-xs text-[#415A77]">{l.contactName}</span>
                       </span>
                     </span>
-                    <span className="text-xs text-[#64748B]">{l.status}</span>
+                    <span className="text-xs font-medium text-[#1B263B]">{l.status}</span>
                   </button>
                 ))}
               </div>
@@ -233,7 +237,7 @@ export const CommandPalette: React.FC = () => {
 
           {results.matchedProjects.length > 0 && (
             <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#415A77]">
                 Projects
               </div>
               <div className="space-y-1">
@@ -247,13 +251,16 @@ export const CommandPalette: React.FC = () => {
                         setActiveSection('projects');
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#F8FAFC]"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[#D4C4A8]/45"
                   >
                     <span className="flex items-center gap-2.5">
-                      <FolderKanban className="h-4 w-4 text-[#172554]" />
-                      <span className="font-medium text-[#0F172A]">{p.name}</span>
+                      <FolderKanban className="h-4 w-4 text-[#778D7A]" />
+                      <span>
+                        <span className="font-medium text-[#0D1B2A]">{p.name}</span>
+                        <span className="ml-2 text-xs text-[#415A77]">{p.customerName}</span>
+                      </span>
                     </span>
-                    <span className="text-xs text-[#64748B] tabular-nums">{p.progress}%</span>
+                    <span className="text-xs font-medium text-[#1B263B]">{p.status}</span>
                   </button>
                 ))}
               </div>

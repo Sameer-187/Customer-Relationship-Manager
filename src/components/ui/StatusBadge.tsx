@@ -1,21 +1,19 @@
 import React from 'react';
 
-type Tone = 'green' | 'amber' | 'red' | 'blue' | 'slate';
+type Tone = 'sage' | 'blue' | 'navy' | 'beige';
 
 const TONE_MAP: Record<Tone, string> = {
-  green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  amber: 'bg-amber-50 text-amber-800 border-amber-200',
-  red: 'bg-red-50 text-red-700 border-red-200',
-  blue: 'bg-blue-50 text-blue-700 border-blue-200',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200',
+  sage: 'bg-[#778D7A]/25 text-[#0D1B2A] border-[#778D7A]/60',
+  blue: 'bg-[#415A77]/15 text-[#0D1B2A] border-[#415A77]/45',
+  navy: 'bg-[#1B263B] text-[#F4F1DE] border-[#0D1B2A]',
+  beige: 'bg-[#D4C4A8]/65 text-[#0D1B2A] border-[#D4C4A8]',
 };
 
 const DOT_MAP: Record<Tone, string> = {
-  green: 'bg-emerald-500',
-  amber: 'bg-amber-500',
-  red: 'bg-red-500',
-  blue: 'bg-blue-600',
-  slate: 'bg-slate-400',
+  sage: 'bg-[#778D7A]',
+  blue: 'bg-[#415A77]',
+  navy: 'bg-[#D4C4A8]',
+  beige: 'bg-[#1B263B]',
 };
 
 export function inferStatusTone(status: string): Tone {
@@ -28,35 +26,31 @@ export function inferStatusTone(status: string): Tone {
     s.includes('completed') ||
     s.includes('done') ||
     s.includes('converted') ||
-    s.includes('positive') ||
     s.includes('qualified')
   ) {
-    return 'green';
+    return 'sage';
   }
   if (
-    s.includes('risk') ||
     s.includes('critical') ||
     s.includes('alert') ||
     s.includes('urgent') ||
-    s.includes('churned') ||
     s.includes('disqualified') ||
-    s.includes('action required')
-  ) {
-    return 'red';
-  }
-  if (
     s.includes('attention') ||
-    s.includes('review') ||
     s.includes('hold') ||
     s.includes('high') ||
-    s.includes('proposal')
+    s.includes('review')
   ) {
-    return 'amber';
+    return 'navy';
   }
-  if (s.includes('onboarding') || s.includes('progress') || s.includes('new') || s.includes('contacted')) {
+  if (
+    s.includes('progress') ||
+    s.includes('onboarding') ||
+    s.includes('proposal') ||
+    s.includes('contacted')
+  ) {
     return 'blue';
   }
-  return 'slate';
+  return 'beige';
 }
 
 export const StatusBadge: React.FC<{
@@ -67,9 +61,9 @@ export const StatusBadge: React.FC<{
   const resolved = tone ?? inferStatusTone(label);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONE_MAP[resolved]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${TONE_MAP[resolved]}`}
     >
-      {showDot && <span className={`h-1.5 w-1.5 rounded-full ${DOT_MAP[resolved]}`} />}
+      {showDot && <span className={`h-1.5 w-1.5 rounded-full ${DOT_MAP[resolved]}`} aria-hidden="true" />}
       {label}
     </span>
   );

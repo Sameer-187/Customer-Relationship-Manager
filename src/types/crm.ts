@@ -1,17 +1,29 @@
-export type IndustryId =
-  | 'oil-gas'
-  | 'solar'
-  | 'iot'
-  | 'manufacturing'
-  | 'construction'
-  | 'it-software'
-  | 'general';
+export type IndustryId = string;
+
+export type IndustryIconName =
+  | 'flame'
+  | 'sun'
+  | 'cpu'
+  | 'factory'
+  | 'hard-hat'
+  | 'server'
+  | 'briefcase'
+  | 'heart-pulse'
+  | 'shopping-bag'
+  | 'truck'
+  | 'landmark'
+  | 'graduation-cap'
+  | 'leaf'
+  | 'building'
+  | 'wrench'
+  | 'globe';
 
 export type WorkspaceScope = 'all' | IndustryId;
 
 export type NavSection =
   | 'dashboard'
   | 'workspaces'
+  | 'manage-industries'
   | 'customers'
   | 'leads'
   | 'pipeline'
@@ -70,6 +82,7 @@ export interface IndustryConfig {
   name: string;
   shortName: string;
   description: string;
+  icon: IndustryIconName;
   accentHex: string;
   badgeBg: string;
   badgeText: string;

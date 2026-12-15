@@ -1,17 +1,16 @@
 import React, { useMemo } from 'react';
 import { Download } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
-import { INDUSTRY_LIST } from '../../data/industries';
 import { formatCurrency } from '../../utils/format';
 import { HorizontalBarBreakdown } from '../ui/Charts';
 import { DataTable, TableColumn } from '../ui/DataTable';
-import { IndustryBadge } from '../ui/IndustryBadge';
 import { IndustryId } from '../../types/crm';
 
 interface IndustryRollupRow {
   id: string;
   industry: IndustryId;
   name: string;
+  accentHex: string;
   accounts: number;
   leadsCount: number;
   arr: number;
@@ -21,10 +20,20 @@ interface IndustryRollupRow {
 }
 
 export const AnalyticsView: React.FC = () => {
-  const { customers, deals, leads, projects, setWorkspaceScope, setActiveSection } = useCrmStore();
+  const {
+    industries,
+    customers,
+    deals,
+    leads,
+    setFocusedIndustry,
+    setWorkspaceScope,
+    setActiveSection,
+  } = useCrmStore();
+
+  const industryList = Object.values(industries);
 
   const rollupRows: IndustryRollupRow[] = useMemo(() => {
-    return INDUSTRY_LIST.map((ind) => {
+    return industryList.map((ind) => {
       const indCustomers = customers.filter((c) => c.industry === ind.id);
       const indLeads = leads.filter(
         (l) => l.industry === ind.id && l.status !== 'Converted' && l.status !== 'Disqualified'
@@ -41,6 +50,7 @@ export const AnalyticsView: React.FC = () => {
         id: ind.id,
         industry: ind.id,
         name: ind.name,
+        accentHex: ind.accentHex,
         accounts: indCustomers.length,
         leadsCount: indLeads.length,
         arr,
@@ -49,12 +59,7 @@ export const AnalyticsView: React.FC = () => {
         weightedForecast,
       };
     });
-  }, [customers, deals, leads]);
-
-  const totalRevenue = rollupRows.reduce((s, r) => s + r.arr, 0);
-  const totalPipeline = rollupRows.reduce((s, r) => s + r.pipelineValue, 0);
-  const totalWeighted = rollupRows.reduce((s, r) => s + r.weightedForecast, 0);
-  const activeProjects = projects.filter((p) => p.status !== 'Completed').length;
+  }, [industryList, customers, deals, leads]);
 
   const handleExportCsv = () => {
     const header = [
@@ -85,7 +90,16 @@ export const AnalyticsView: React.FC = () => {
       label: 'Industry',
       sortable: true,
       sortValue: (r) => r.name,
-      render: (r) => <IndustryBadge industry={r.industry} />,
+      render: (r) => (
+        <span className="inline-flex items-center gap-2 font-semibold text-[#0D1B2A]">
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 rounded-full border border-[#0D1B2A]/20"
+            style={{ backgroundColor: r.accentHex }}
+          />
+          {r.name}
+        </span>
+      ),
     },
     {
       key: 'accounts',
@@ -113,7 +127,7 @@ export const AnalyticsView: React.FC = () => {
       sortable: true,
       sortValue: (r) => r.arr,
       render: (r) => (
-        <span className="font-semibold text-[#0F172A] tabular-nums">
+        <span className="font-bold text-[#0D1B2A] tabular-nums">
           {formatCurrency(r.arr, 'INR')}
         </span>
       ),
@@ -146,125 +160,64 @@ export const AnalyticsView: React.FC = () => {
       sortable: true,
       sortValue: (r) => r.weightedForecast,
       render: (r) => (
-        <span className="font-semibold text-[#2563EB] tabular-nums">
+        <span className="font-bold text-[#415A77] tabular-nums">
           {formatCurrency(r.weightedForecast, 'INR')}
         </span>
       ),
     },
   ];
 
-  const funnelStages = [
-    {
-      id: 'leads',
-      label: `Lead Pipeline (${leads.length})`,
-      value: leads.reduce((s, l) => s + l.estimatedValue, 0),
-      color: '#64748B',
-    },
-    {
-      id: 'pipe',
-      label: `Open Deals (${deals.filter((d) => d.stage !== 'Closed Won').length})`,
-      value: totalPipeline,
-      color: '#2563EB',
-    },
-    {
-      id: 'weighted',
-      label: 'Weighted Forecast',
-      value: totalWeighted,
-      color: '#172554',
-    },
-    {
-      id: 'arr',
-      label: `Customer Contracts (${customers.length})`,
-      value: totalRevenue,
-      color: '#059669',
-    },
-  ];
-
-  const industryShareItems = rollupRows.map((r) => ({
+  const barColors = ['#415A77', '#778D7A', '#1B263B', '#D4C4A8'];
+  const industryShareItems = rollupRows.map((r, idx) => ({
     id: r.id,
     label: r.name,
     value: r.arr + r.pipelineValue,
-    color: '#2563EB',
-    sublabel: `${r.accounts} customers`,
+    color: r.accentHex || barColors[idx % barColors.length],
+    sublabel: `${r.accounts} ${r.accounts === 1 ? 'customer' : 'customers'}`,
   }));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">
-            Reports &amp; Analytics
-          </h1>
-          <p className="mt-1 text-sm text-[#64748B]">
-            Actual prototype totals across industries in Indian Rupees (INR).
+          <h1 className="text-2xl font-bold tracking-tight text-[#0D1B2A]">Reports &amp; Analytics</h1>
+          <p className="mt-1 text-sm text-[#415A77]">
+            Revenue and pipeline distribution across all active industries in Indian Rupees (INR).
           </p>
         </div>
         <button
           type="button"
           onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] shadow-2xs hover:bg-[#F8FAFC]"
+          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#1B263B] active:scale-[0.98] sm:self-auto"
         >
-          <Download className="h-4 w-4 text-[#2563EB]" />
-          Export CSV Report
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          Export CSV
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-medium uppercase text-[#64748B]">Total Revenue (INR)</div>
-          <div className="mt-2 text-2xl font-semibold text-[#0F172A] tabular-nums">
-            {formatCurrency(totalRevenue, 'INR', true)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-medium uppercase text-[#64748B]">Open Pipeline (INR)</div>
-          <div className="mt-2 text-2xl font-semibold text-[#0F172A] tabular-nums">
-            {formatCurrency(totalPipeline, 'INR', true)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-medium uppercase text-[#64748B]">Weighted Forecast</div>
-          <div className="mt-2 text-2xl font-semibold text-[#2563EB] tabular-nums">
-            {formatCurrency(totalWeighted, 'INR', true)}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs font-medium uppercase text-[#64748B]">Active Projects</div>
-          <div className="mt-2 text-2xl font-semibold text-[#0F172A] tabular-nums">
-            {activeProjects}
-          </div>
-        </div>
-      </div>
+      <section className="crm-card rounded-2xl p-6">
+        <h2 className="text-sm font-bold text-[#0D1B2A]">Combined Value by Industry</h2>
+        <p className="mb-5 mt-0.5 text-xs text-[#415A77]">
+          Customer contract value plus open sales pipeline per sector
+        </p>
+        <HorizontalBarBreakdown
+          items={industryShareItems}
+          onSelect={(id) => {
+            setFocusedIndustry(id as IndustryId);
+            setWorkspaceScope(id as IndustryId);
+            setActiveSection('workspaces');
+          }}
+        />
+      </section>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-6">
-          <h2 className="mb-1 text-sm font-semibold text-[#0F172A]">Pipeline Funnel Summary</h2>
-          <p className="mb-4 text-xs text-[#64748B]">Based on current prototype entries</p>
-          <HorizontalBarBreakdown items={funnelStages} />
-        </section>
-
-        <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-6">
-          <h2 className="mb-1 text-sm font-semibold text-[#0F172A]">Combined Value by Industry</h2>
-          <p className="mb-4 text-xs text-[#64748B]">Contracts + open pipeline per sector</p>
-          <HorizontalBarBreakdown
-            items={industryShareItems}
-            onSelect={(id) => {
-              setWorkspaceScope(id as IndustryId);
-              setActiveSection('workspaces');
-            }}
-          />
-        </section>
-      </div>
-
-      <div>
-        <h2 className="mb-3 text-sm font-semibold text-[#0F172A]">
-          Industry Breakdown Table
-        </h2>
+      <div className="space-y-3">
+        <h2 className="text-sm font-bold text-[#0D1B2A]">Industry Performance Breakdown</h2>
         <DataTable
           caption="Industry revenue and pipeline breakdown"
           columns={columns}
           rows={rollupRows}
           onRowClick={(row) => {
+            setFocusedIndustry(row.industry);
             setWorkspaceScope(row.industry);
             setActiveSection('workspaces');
           }}

@@ -1,4 +1,33 @@
-import { IndustryConfig, IndustryId } from '../types/crm';
+import { IndustryConfig, IndustryIconName, IndustryId } from '../types/crm';
+
+export const INDUSTRY_ICON_OPTIONS: Array<{ id: IndustryIconName; label: string }> = [
+  { id: 'briefcase', label: 'Business' },
+  { id: 'server', label: 'Software / Tech' },
+  { id: 'sun', label: 'Solar / Energy' },
+  { id: 'cpu', label: 'IoT / Electronics' },
+  { id: 'factory', label: 'Manufacturing' },
+  { id: 'hard-hat', label: 'Construction' },
+  { id: 'flame', label: 'Oil & Gas' },
+  { id: 'heart-pulse', label: 'Healthcare' },
+  { id: 'shopping-bag', label: 'Retail / E-Commerce' },
+  { id: 'truck', label: 'Logistics' },
+  { id: 'landmark', label: 'Finance' },
+  { id: 'graduation-cap', label: 'Education' },
+  { id: 'leaf', label: 'Sustainability' },
+  { id: 'building', label: 'Real Estate' },
+  { id: 'wrench', label: 'Field Services' },
+  { id: 'globe', label: 'Global / Other' },
+];
+
+export const INDUSTRY_COLOR_OPTIONS: Array<{ hex: string; label: string }> = [
+  { hex: '#415A77', label: 'Muted Blue' },
+  { hex: '#778D7A', label: 'Muted Sage' },
+  { hex: '#1B263B', label: 'Dark Slate' },
+  { hex: '#D4C4A8', label: 'Warm Beige' },
+  { hex: '#0D1B2A', label: 'Deep Navy' },
+  { hex: '#5C748C', label: 'Steel Slate' },
+  { hex: '#5D7368', label: 'Deep Sage' },
+];
 
 export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
   'oil-gas': {
@@ -6,9 +35,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'Oil & Gas',
     shortName: 'Oil & Gas',
     description: 'Site operations, safety compliance tracking, and industrial account workflows.',
-    accentHex: '#B45309',
-    badgeBg: 'bg-amber-50 border-amber-200',
-    badgeText: 'text-amber-800',
+    icon: 'flame',
+    accentHex: '#415A77',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'RFP / Tender',
       'HSE & Technical Review',
@@ -59,9 +89,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'Solar Energy',
     shortName: 'Solar Energy',
     description: 'Solar installation tracking, capacity records, net-metering approvals, and AMC schedules.',
-    accentHex: '#059669',
-    badgeBg: 'bg-emerald-50 border-emerald-200',
-    badgeText: 'text-emerald-800',
+    icon: 'sun',
+    accentHex: '#D4C4A8',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Site Assessment',
       'Discom & Permitting',
@@ -91,7 +122,7 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     moduleItems: [
       {
         id: 'sol-demo-1',
-        name: 'Sanand Industrial Rooftop (Demo)',
+        name: 'Sanand Industrial Rooftop',
         code: 'SOL-101',
         customerName: 'SuryaGrid Renewables Pvt Ltd',
         primaryMetricLabel: 'Capacity',
@@ -99,7 +130,7 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
         secondaryMetricLabel: 'Discom',
         secondaryMetricValue: 'Net-metering approved',
         status: 'Operational',
-        updatedAt: 'Demo entry',
+        updatedAt: '2026-12-05',
       },
     ],
     workflows: [
@@ -118,9 +149,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'Internet of Things (IoT)',
     shortName: 'IoT',
     description: 'Connected device inventories, gateway provisioning, firmware versions, and support SLAs.',
-    accentHex: '#2563EB',
-    badgeBg: 'bg-blue-50 border-blue-200',
-    badgeText: 'text-blue-800',
+    icon: 'cpu',
+    accentHex: '#1B263B',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Requirement Discovery',
       'Hardware / PoC Trial',
@@ -164,9 +196,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'Manufacturing',
     shortName: 'Manufacturing',
     description: 'Factory deployments, ERP integration tracking, quality standards, and AMC renewals.',
-    accentHex: '#4F46E5',
-    badgeBg: 'bg-indigo-50 border-indigo-200',
-    badgeText: 'text-indigo-800',
+    icon: 'factory',
+    accentHex: '#778D7A',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Plant Discovery',
       'ERP / Workflow Fit',
@@ -204,9 +237,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'Construction',
     shortName: 'Construction',
     description: 'Site progress tracking, contractor details, change orders, and billing milestones.',
-    accentHex: '#EA580C',
-    badgeBg: 'bg-orange-50 border-orange-200',
-    badgeText: 'text-orange-800',
+    icon: 'hard-hat',
+    accentHex: '#5C748C',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Tender / Enquiry',
       'Estimation & BOQ',
@@ -244,9 +278,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'IT & Software Services',
     shortName: 'IT & Software',
     description: 'Client software implementations, sprint delivery, support plans, and subscription renewals.',
-    accentHex: '#0284C7',
-    badgeBg: 'bg-sky-50 border-sky-200',
-    badgeText: 'text-sky-800',
+    icon: 'server',
+    accentHex: '#0D1B2A',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Discovery Call',
       'Solution Demo',
@@ -270,7 +305,7 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     moduleItems: [
       {
         id: 'it-demo-1',
-        name: 'Core Portal Deployment (Demo)',
+        name: 'Core Portal Deployment',
         code: 'APP-01',
         customerName: 'Pragati FinServe Tech',
         primaryMetricLabel: 'Seats',
@@ -278,7 +313,7 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
         secondaryMetricLabel: 'Hosting',
         secondaryMetricValue: 'Cloud SaaS',
         status: 'Operational',
-        updatedAt: 'Demo entry',
+        updatedAt: '2026-11-20',
       },
     ],
     workflows: [
@@ -297,9 +332,10 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
     name: 'General Business',
     shortName: 'General Business',
     description: 'Standard B2B customer accounts, sales follow-ups, retainers, and annual renewals.',
-    accentHex: '#334155',
-    badgeBg: 'bg-slate-100 border-slate-300',
-    badgeText: 'text-slate-800',
+    icon: 'briefcase',
+    accentHex: '#5D7368',
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
     pipelineStages: [
       'Lead Qualification',
       'Requirement Discussion',
@@ -339,3 +375,80 @@ export const INDUSTRIES: Record<IndustryId, IndustryConfig> = {
 };
 
 export const INDUSTRY_LIST: IndustryConfig[] = Object.values(INDUSTRIES);
+
+export function createIndustrySlug(name: string, existingIds: string[]): string {
+  const base = name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'custom-industry';
+  if (!existingIds.includes(base)) return base;
+  let counter = 2;
+  while (existingIds.includes(`${base}-${counter}`)) {
+    counter += 1;
+  }
+  return `${base}-${counter}`;
+}
+
+export function buildDefaultIndustryConfig(input: {
+  id: string;
+  name: string;
+  description: string;
+  icon: IndustryIconName;
+  accentHex: string;
+}): IndustryConfig {
+  const cleanName = input.name.trim();
+  const shortName = cleanName.length > 22 ? `${cleanName.slice(0, 20).trim()}…` : cleanName;
+  return {
+    id: input.id,
+    name: cleanName,
+    shortName,
+    description:
+      input.description.trim() ||
+      `Dedicated CRM workspace for ${cleanName} customers, deals, projects, and tasks.`,
+    icon: input.icon,
+    accentHex: input.accentHex,
+    badgeBg: 'bg-[#EDE6D3] border-[#D4C4A8]',
+    badgeText: 'text-[#0D1B2A]',
+    pipelineStages: [
+      'Lead Intake',
+      'Discovery',
+      'Proposal',
+      'Negotiation',
+      'Closed Won',
+    ],
+    customFields: [
+      {
+        key: 'accountTier',
+        label: 'Account Category',
+        type: 'select',
+        options: ['Key Account', 'Growth', 'Standard'],
+      },
+      {
+        key: 'primaryRegion',
+        label: 'Operating Region',
+        type: 'text',
+        placeholder: 'e.g., West India',
+      },
+      {
+        key: 'renewalPeriod',
+        label: 'Renewal Period',
+        type: 'text',
+        placeholder: 'e.g., Q4 2027',
+      },
+    ],
+    moduleTitle: `${shortName} Operations Registry`,
+    moduleSubtitle: `Track key ${cleanName.toLowerCase()} deliverables, accounts, and milestones.`,
+    moduleColumns: ['Record / Item', 'Customer', 'Primary Metric', 'Notes'],
+    moduleItems: [],
+    workflows: [
+      {
+        id: `wf-${input.id}-1`,
+        name: 'Renewal Check-in Reminder',
+        trigger: '30 days before renewal date',
+        action: 'Create follow-up task for account owner',
+        enabled: true,
+      },
+    ],
+  };
+}

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { CheckCheck } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
-import { IndustryBadge } from '../ui/IndustryBadge';
 
 export const NotificationsView: React.FC = () => {
   const {
@@ -10,38 +9,31 @@ export const NotificationsView: React.FC = () => {
     markAllNotificationsRead,
     setActiveSection,
     setWorkspaceScope,
-    workspaceScope,
   } = useCrmStore();
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   const filtered = useMemo(() => {
-    return notifications.filter((n) => {
-      if (workspaceScope !== 'all' && n.industry !== 'system' && n.industry !== workspaceScope) {
-        return false;
-      }
-      if (filter === 'unread') return !n.read;
-      return true;
-    });
-  }, [notifications, workspaceScope, filter]);
+    return notifications.filter((n) => (filter === 'unread' ? !n.read : true));
+  }, [notifications, filter]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">Notifications</h1>
-          <p className="mt-1 text-sm text-[#64748B]">
-            Workspace alerts from customer additions, lead conversions, and workflow actions.
+          <h1 className="text-2xl font-bold tracking-tight text-[#0D1B2A]">Notifications</h1>
+          <p className="mt-1 text-sm text-[#415A77]">
+            Alerts from customer updates, lead conversions, and workflow events.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-0.5">
+          <div className="inline-flex rounded-xl border border-[#D4C4A8] bg-[#FAF8EE] p-0.5">
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                filter === 'all' ? 'bg-[#172554] text-white' : 'text-[#64748B]'
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                filter === 'all' ? 'bg-[#0D1B2A] text-[#F4F1DE]' : 'text-[#415A77]'
               }`}
             >
               All ({notifications.length})
@@ -49,8 +41,8 @@ export const NotificationsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setFilter('unread')}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                filter === 'unread' ? 'bg-[#172554] text-white' : 'text-[#64748B]'
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                filter === 'unread' ? 'bg-[#0D1B2A] text-[#F4F1DE]' : 'text-[#415A77]'
               }`}
             >
               Unread ({notifications.filter((n) => !n.read).length})
@@ -60,17 +52,17 @@ export const NotificationsView: React.FC = () => {
           <button
             type="button"
             onClick={markAllNotificationsRead}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#2563EB] hover:bg-blue-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4C4A8] bg-[#EDE6D3] px-3 py-1.5 text-xs font-semibold text-[#0D1B2A] hover:border-[#415A77]"
           >
-            <CheckCheck className="h-3.5 w-3.5" />
+            <CheckCheck className="h-3.5 w-3.5 text-[#415A77]" aria-hidden="true" />
             Mark all read
           </button>
         </div>
       </div>
 
-      <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white">
+      <div className="crm-panel divide-y divide-[#D4C4A8] rounded-2xl">
         {filtered.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-[#64748B]">
+          <div className="px-6 py-12 text-center text-sm text-[#415A77]">
             No notifications to display.
           </div>
         ) : (
@@ -78,42 +70,31 @@ export const NotificationsView: React.FC = () => {
             <div
               key={n.id}
               className={`flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center ${
-                !n.read ? 'bg-blue-50/35' : ''
+                !n.read ? 'bg-[#D4C4A8]/25' : ''
               }`}
             >
               <div className="flex items-start gap-3">
                 <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
-                    !n.read
-                      ? 'border-blue-200 bg-blue-50 text-[#2563EB]'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]'
+                  aria-hidden="true"
+                  className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                    !n.read ? 'bg-[#415A77]' : 'bg-[#D4C4A8]'
                   }`}
-                >
-                  <Bell className="h-4 w-4" />
-                </span>
+                />
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-[#0F172A]">{n.title}</h2>
-                    {!n.read && (
-                      <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-[10px] font-semibold text-white">
-                        New
-                      </span>
-                    )}
-                    {n.industry !== 'system' && <IndustryBadge industry={n.industry} compact />}
-                  </div>
-                  <p className="mt-1 text-xs text-[#64748B] sm:text-sm">{n.message}</p>
-                  <div className="mt-1 text-[11px] text-[#94A3B8]">
-                    {n.category} • {n.timestamp}
+                  <h2 className="text-sm font-bold text-[#0D1B2A]">{n.title}</h2>
+                  <p className="mt-0.5 text-xs text-[#1B263B] sm:text-sm">{n.message}</p>
+                  <div className="mt-1 text-[11px] font-medium text-[#415A77]">
+                    {n.category} · {n.timestamp}
                   </div>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
+              <div className="flex shrink-0 items-center gap-2 pl-5 sm:pl-0">
                 {!n.read && (
                   <button
                     type="button"
                     onClick={() => markNotificationRead(n.id)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+                    className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-2.5 py-1.5 text-xs font-semibold text-[#0D1B2A] hover:border-[#415A77]"
                   >
                     Mark read
                   </button>
@@ -125,7 +106,7 @@ export const NotificationsView: React.FC = () => {
                     if (n.industry !== 'system') setWorkspaceScope(n.industry);
                     setActiveSection(n.targetSection);
                   }}
-                  className="rounded-lg bg-[#172554] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E3A8A]"
+                  className="rounded-xl bg-[#415A77] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B263B]"
                 >
                   Open
                 </button>

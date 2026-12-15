@@ -73,14 +73,14 @@ export const SlideDrawer: React.FC<SlideDrawerProps> = ({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className="ms-auto me-0 my-0 h-dvh max-h-dvh w-full max-w-2xl border-s border-[#E2E8F0] bg-white p-0 text-[#0F172A] shadow-xl"
+      className="ms-auto me-0 my-0 h-dvh max-h-dvh w-full max-w-2xl rounded-l-2xl border-s border-[#D4C4A8] bg-[#FAF8EE] p-0 text-[#0D1B2A] shadow-[0_24px_60px_rgba(13,27,42,0.3)]"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4">
+      <div className="flex items-start justify-between gap-4 border-b border-[#1B263B] bg-[#0D1B2A] px-6 py-4 text-[#F4F1DE]">
         <div className="min-w-0">
-          <h1 id={titleId} className="truncate text-base font-semibold text-[#0F172A]">
+          <h1 id={titleId} className="truncate text-base font-semibold text-white">
             {title}
           </h1>
-          {subtitle && <p className="mt-0.5 truncate text-xs text-[#64748B]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 truncate text-xs text-[#D4C4A8]">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-2">
           {headerRight}
@@ -88,7 +88,7 @@ export const SlideDrawer: React.FC<SlideDrawerProps> = ({
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Close detail panel"
-            className="rounded-lg p-1.5 text-[#64748B] transition-colors hover:bg-[#E2E8F0]/60 hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-[#2563EB]"
+            className="rounded-lg p-1.5 text-[#D4C4A8] transition-colors hover:bg-[#1B263B] hover:text-white focus-visible:outline-2 focus-visible:outline-[#D4C4A8]"
           >
             <X className="h-4 w-4" />
           </button>

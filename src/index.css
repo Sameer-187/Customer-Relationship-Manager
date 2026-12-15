@@ -1,20 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --crm-primary: #172554;
-  --crm-accent: #2563EB;
-  --crm-bg: #F8FAFC;
-  --crm-card: #FFFFFF;
-  --crm-text: #0F172A;
-  --crm-text-muted: #64748B;
-  --crm-border: #E2E8F0;
+  --crm-navy: #0D1B2A;
+  --crm-slate: #1B263B;
+  --crm-blue: #415A77;
+  --crm-sage: #778D7A;
+  --crm-beige: #D4C4A8;
+  --crm-ivory: #F4F1DE;
+  --crm-surface: #FAF8EE;
+  --crm-surface-warm: #EDE6D3;
+  --crm-border: #D4C4A8;
+  --crm-border-strong: rgba(65, 90, 119, 0.28);
+  --scrollbar-track: #EDE6D3;
+  --scrollbar-thumb: #778D7A;
+  color-scheme: light;
 }
 
 @layer base {
   html {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    color: var(--crm-text);
-    background-color: var(--crm-bg);
+    color: var(--crm-navy);
+    background-color: var(--crm-ivory);
+    accent-color: var(--crm-blue);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -23,41 +31,248 @@
   }
 }
 
-/* Native <dialog> modal scroll containment (modern-web-guidance: dialog) */
-dialog:modal {
+/* Primary elevated Ivory/Warm cards (zero Liquid Glass) */
+.crm-card {
+  background: linear-gradient(165deg, #FCFBF4 0%, #F4F1DE 100%);
+  border: 1px solid #D4C4A8;
+  box-shadow: 0 4px 18px rgba(13, 27, 42, 0.07);
+}
+
+.crm-card-hover {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.crm-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #415A77;
+  box-shadow: 0 10px 26px rgba(27, 38, 59, 0.13);
+}
+
+.crm-panel {
+  background-color: #FAF8EE;
+  border: 1px solid #D4C4A8;
+  box-shadow: 0 4px 14px rgba(13, 27, 42, 0.06);
+}
+
+.crm-beige-card {
+  background: linear-gradient(160deg, #E2D5BE 0%, #D4C4A8 100%);
+  border: 1px solid rgba(65, 90, 119, 0.25);
+  box-shadow: 0 4px 16px rgba(13, 27, 42, 0.07);
+}
+
+.crm-dark-card {
+  background: linear-gradient(155deg, #1B263B 0%, #0D1B2A 100%);
+  border: 1px solid #415A77;
+  color: #F4F1DE;
+  box-shadow: 0 10px 26px rgba(13, 27, 42, 0.16);
+}
+
+/* Expandable sidebar dropdown accordion */
+.sidebar-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.sidebar-accordion > div {
+  overflow: hidden;
+}
+
+/* Smooth page, card & toast entrance animations */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.card-stagger {
+  animation: cardEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.crm-toast {
+  animation: toastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile Navigation Drawer (<dialog> + scroll-snap swipe + backdrop fade) */
+.Drawer {
+  --drawer-width: min(19.5rem, 84dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.Drawer::backdrop {
+  background: #0D1B2A;
+  opacity: calc(var(--drawer-backdrop) * 0.62);
+}
+
+.Drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .Drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.Drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.Drawer-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  background: #0D1B2A;
+  color: #F4F1DE;
+  border-inline-end: 1px solid #415A77;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .Drawer {
+    timeline-scope: --drawer-fade;
+    animation: fade-drawer-backdrop linear both;
+    animation-timeline: --drawer-fade;
+  }
+
+  .Drawer-scroller {
+    scroll-timeline: --drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-drawer-backdrop {
+    0% { --drawer-backdrop: 1; }
+    100% { --drawer-backdrop: 0; }
+  }
+}
+
+/* Native <dialog> modal scroll containment + smooth entry */
+dialog:not(.Drawer):modal {
   overscroll-behavior: contain;
 }
 
-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
+dialog:not(.Drawer)::backdrop {
+  background: rgba(13, 27, 42, 0.56);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-dialog[open] {
+dialog:not(.Drawer)[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 180ms ease-out,
+    translate 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Viewport-aware popover positioning with progressive enhancement */
+@starting-style {
+  dialog:not(.Drawer)[open] {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Popover API entry/exit + anchor positioning */
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+[popover] {
+  opacity: 0;
+  translate: 0 -4px;
+  transition-property: display, overlay, opacity, translate;
+  transition-duration: 180ms, 180ms, 180ms, 200ms;
+  transition-timing-function: ease-out, ease-out, ease-out, cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
 [popover]:is(:popover-open, .\:popover-open) {
   display: block;
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  [popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }
 
 @supports (position-area: block-end) {
   [popover].anchored-popover {
     inset: auto;
     margin: 0;
-    margin-block-start: 6px;
+    margin-block-start: 8px;
+    height: auto;
     position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-  }
-
-  [popover].nav-dropdown-popover {
-    inset: auto;
-    margin: 0;
-    margin-block-start: 6px;
-    position-area: block-end span-inline-end;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
 }
@@ -65,23 +280,86 @@ dialog[open] {
 @supports not (position-area: block-end) {
   [popover].anchored-popover {
     position: fixed;
+    margin: 0;
     inset-block-start: 60px;
-    inset-inline-end: 20px;
+    inset-inline-end: 16px;
     inset-block-end: auto;
     inset-inline-start: auto;
-    margin: 0;
-  }
-
-  [popover].nav-dropdown-popover {
-    position: fixed;
-    inset-block-start: 60px;
-    inset-inline-start: 50%;
-    transform: translateX(-50%);
-    margin: 0;
   }
 }
 
-/* Responsive & Accessible Table Wrapper (modern-web-guidance: responsive-table & sortable-table) */
+/* Single-row Industry Tablist */
+.industry-tablist {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+}
+
+.industry-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.industry-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.industry-tab[aria-selected="true"] {
+  color: #0D1B2A;
+}
+
+.industry-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--crm-blue);
+}
+
+@media (forced-colors: active) {
+  .crm-card,
+  .crm-panel,
+  .crm-beige-card,
+  .crm-dark-card {
+    border-color: CanvasText;
+  }
+
+  .industry-tab[aria-selected="true"]::after {
+    border-block-end-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .card-stagger,
+  .crm-toast {
+    animation: none;
+  }
+
+  .crm-card-hover,
+  .sidebar-accordion,
+  dialog:not(.Drawer)[open],
+  [popover] {
+    transition-duration: 0.01ms;
+    translate: none;
+  }
+
+  .crm-card-hover:hover {
+    transform: none;
+  }
+
+  @starting-style {
+    dialog:not(.Drawer)[open],
+    [popover]:is(:popover-open, .\:popover-open) {
+      translate: none;
+    }
+  }
+}
+
+/* Responsive & Accessible Table Wrapper */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -120,11 +398,11 @@ dialog[open] {
 }
 
 .crm-table th > button:hover {
-  color: #0F172A;
+  color: #0D1B2A;
 }
 
 .crm-table th > button:focus-visible {
-  outline: 2px solid #2563EB;
+  outline: 2px solid var(--crm-blue);
   outline-offset: -2px;
 }
 
@@ -140,12 +418,12 @@ dialog[open] {
 
 .crm-table th[aria-sort="ascending"] .sort-icon-asc {
   display: inline-flex;
-  color: #2563EB;
+  color: var(--crm-blue);
 }
 
 .crm-table th[aria-sort="descending"] .sort-icon-desc {
   display: inline-flex;
-  color: #2563EB;
+  color: var(--crm-blue);
 }
 
 .sr-only-live {
@@ -173,9 +451,9 @@ dialog[open] {
 
   .crm-table-responsive tbody tr {
     margin-block-end: 0.75rem;
-    border: 1px solid #E2E8F0;
-    border-radius: 0.5rem;
-    background: #FFFFFF;
+    border: 1px solid var(--crm-border);
+    border-radius: 0.75rem;
+    background: #FAF8EE;
     padding: 0.5rem 0.75rem;
   }
 
@@ -192,25 +470,23 @@ dialog[open] {
   .crm-table-responsive tbody td[data-label]::before {
     content: attr(data-label);
     font-size: 0.75rem;
-    font-weight: 500;
-    color: #64748B;
+    font-weight: 600;
+    color: var(--crm-blue);
   }
 }
 
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }

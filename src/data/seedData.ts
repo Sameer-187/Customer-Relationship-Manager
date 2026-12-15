@@ -11,16 +11,15 @@ import {
 
 export const SEED_USER_PROFILE: UserProfile = {
   name: 'Aarav Sharma',
-  role: 'Founder & Sales Lead',
-  email: 'aarav.sharma@crm-demo.in',
+  role: 'Sales Director',
+  email: 'aarav.sharma@enterprise-crm.in',
   region: 'India (IST)',
   currency: 'INR',
   emailDigest: true,
 };
 
 /**
- * Minimal demonstration dataset (1–2 records per module) to showcase
- * multi-industry CRM workflows and Indian Rupee (INR) formatting.
+ * Minimal initial dataset to showcase multi-industry CRM workflows in INR.
  */
 export const SEED_CUSTOMERS: Customer[] = [
   {
@@ -77,7 +76,7 @@ export const SEED_LEADS: Lead[] = [
     estimatedValue: 350000,
     owner: 'Aarav Sharma',
     createdAt: '2026-12-10',
-    notes: 'Demo lead: Seeking order tracking and plant CRM setup for 2 Pune units.',
+    notes: 'Seeking order tracking and plant CRM setup for 2 Pune units.',
     customFields: {
       plantCount: 2,
       erpSystem: 'TallyPrime',
@@ -96,7 +95,7 @@ export const SEED_LEADS: Lead[] = [
     estimatedValue: 220000,
     owner: 'Aarav Sharma',
     createdAt: '2026-12-13',
-    notes: 'Demo lead: Managing 400 smart cold-storage sensors across Maharashtra.',
+    notes: 'Managing 400 smart cold-storage sensors across Maharashtra.',
     customFields: {
       connectedDevices: 400,
       connectivityType: '4G LTE / NB-IoT',
@@ -119,7 +118,7 @@ export const SEED_DEALS: Deal[] = [
     closeDate: '2026-12-29',
     owner: 'Aarav Sharma',
     nextStep: 'Share finalized annual agreement for sign-off',
-    updatedAt: 'Demo record',
+    updatedAt: '2026-12-14',
   },
   {
     id: 'deal-demo-2',
@@ -133,14 +132,14 @@ export const SEED_DEALS: Deal[] = [
     closeDate: '2027-01-15',
     owner: 'Aarav Sharma',
     nextStep: 'Confirm Phase 1 onboarding schedule with operations lead',
-    updatedAt: 'Demo record',
+    updatedAt: '2026-12-13',
   },
 ];
 
 export const SEED_PROJECTS: Project[] = [
   {
     id: 'proj-demo-1',
-    name: 'Client Portal Onboarding (Demo)',
+    name: 'Client Portal Onboarding',
     customerId: 'cust-demo-1',
     customerName: 'Pragati FinServe Tech',
     industry: 'it-software',
@@ -155,7 +154,7 @@ export const SEED_PROJECTS: Project[] = [
   },
   {
     id: 'proj-demo-2',
-    name: 'Solar Site Workflow Setup (Demo)',
+    name: 'Solar Site Workflow Setup',
     customerId: 'cust-demo-2',
     customerName: 'SuryaGrid Renewables Pvt Ltd',
     industry: 'solar',
@@ -175,7 +174,7 @@ export const SEED_TASKS: TaskItem[] = [
     id: 'task-demo-1',
     title: 'Send finalized commercial proposal to Pragati FinServe',
     industry: 'it-software',
-    relatedProject: 'Client Portal Onboarding (Demo)',
+    relatedProject: 'Client Portal Onboarding',
     priority: 'High',
     status: 'Todo',
     dueDate: '2026-12-18',
@@ -185,7 +184,7 @@ export const SEED_TASKS: TaskItem[] = [
     id: 'task-demo-2',
     title: 'Collect Discom approval documents from SuryaGrid',
     industry: 'solar',
-    relatedProject: 'Solar Site Workflow Setup (Demo)',
+    relatedProject: 'Solar Site Workflow Setup',
     priority: 'Medium',
     status: 'In Progress',
     dueDate: '2026-12-22',
@@ -197,19 +196,19 @@ export const SEED_COMMUNICATIONS: CommunicationRecord[] = [
   {
     id: 'comm-demo-1',
     channel: 'Meeting',
-    subject: 'Product Walkthrough & Pricing Review (Demo)',
+    subject: 'Product Walkthrough & Pricing Review',
     customerId: 'cust-demo-1',
     customerName: 'Pragati FinServe Tech',
     contactName: 'Rohan Kulkarni',
     industry: 'it-software',
     timestamp: '2026-12-14 15:30',
-    summary: 'Demonstrated multi-industry CRM prototype; agreed on ₹4,85,000 annual subscription scope.',
+    summary: 'Reviewed multi-industry CRM scope; agreed on ₹4,85,000 annual subscription.',
     author: 'Aarav Sharma',
   },
   {
     id: 'comm-demo-2',
     channel: 'Call',
-    subject: 'Onboarding Kickoff Call (Demo)',
+    subject: 'Onboarding Kickoff Call',
     customerId: 'cust-demo-2',
     customerName: 'SuryaGrid Renewables Pvt Ltd',
     contactName: 'Meera Patel',
@@ -223,12 +222,12 @@ export const SEED_COMMUNICATIONS: CommunicationRecord[] = [
 export const SEED_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-demo-1',
-    title: 'Demo Prototype Ready',
-    message: 'Sample records are loaded in INR (₹). Add your own customers, leads, or deals anytime.',
-    industry: 'system',
-    category: 'System',
+    title: 'Proposal Follow-up Due',
+    message: 'Pragati FinServe Tech commercial agreement is scheduled for review this week.',
+    industry: 'it-software',
+    category: 'Deal',
     timestamp: 'Today',
     read: false,
-    targetSection: 'dashboard',
+    targetSection: 'pipeline',
   },
 ];

@@ -62,7 +62,7 @@ export function DataTable<T extends { id: string }>({
   };
 
   return (
-    <div className="relative rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <div className="crm-panel relative rounded-2xl">
       <div role="status" className="sr-only-live">
         {announcement}
       </div>
@@ -70,13 +70,13 @@ export function DataTable<T extends { id: string }>({
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
-        className={`table-wrapper max-h-[640px] rounded-xl ${responsiveStack ? 'crm-table-responsive' : ''}`}
+        className={`table-wrapper max-h-[640px] rounded-2xl ${responsiveStack ? 'crm-table-responsive' : ''}`}
       >
         <table className="crm-table min-w-[680px] text-left text-sm">
           <caption id={captionId} className="sr-only">
             {caption}
           </caption>
-          <thead className="bg-[#F8FAFC] text-xs uppercase tracking-wider text-[#64748B]">
+          <thead className="bg-[#EDE6D3] text-xs uppercase tracking-wider text-[#1B263B]">
             <tr>
               {columns.map((col) => {
                 const isSorted = sortKey === col.key;
@@ -87,7 +87,7 @@ export function DataTable<T extends { id: string }>({
                     scope="col"
                     data-type={col.type ?? 'text'}
                     aria-sort={isSorted ? sortDir : undefined}
-                    className={`border-b border-[#E2E8F0] bg-[#F8FAFC] font-semibold ${
+                    className={`border-b border-[#D4C4A8] bg-[#EDE6D3] font-semibold ${
                       col.sortable ? '' : 'px-4 py-2.5'
                     } ${alignRight ? 'text-right' : ''}`}
                   >
@@ -99,7 +99,7 @@ export function DataTable<T extends { id: string }>({
                         className={alignRight ? 'justify-end' : 'justify-start'}
                       >
                         <span>{col.label}</span>
-                        <span aria-hidden="true" className="sort-icon-idle inline-flex text-[#94A3B8]">
+                        <span aria-hidden="true" className="sort-icon-idle inline-flex text-[#415A77]">
                           <ArrowUpDown className="h-3.5 w-3.5" />
                         </span>
                         <span aria-hidden="true" className="sort-icon-asc inline-flex">
@@ -117,10 +117,10 @@ export function DataTable<T extends { id: string }>({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E2E8F0] bg-white">
+          <tbody className="divide-y divide-[#D4C4A8]/70 bg-[#FAF8EE]">
             {sortedRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-[#64748B]">
+                <td colSpan={columns.length} className="px-4 py-12 text-center text-sm text-[#415A77]">
                   {emptyMessage}
                 </td>
               </tr>
@@ -130,7 +130,7 @@ export function DataTable<T extends { id: string }>({
                   key={row.id}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={`transition-colors ${
-                    onRowClick ? 'cursor-pointer hover:bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]/60'
+                    onRowClick ? 'cursor-pointer hover:bg-[#D4C4A8]/35' : 'hover:bg-[#EDE6D3]/60'
                   }`}
                 >
                   {columns.map((col, idx) => {
@@ -142,7 +142,7 @@ export function DataTable<T extends { id: string }>({
                           key={col.key}
                           scope="row"
                           data-value={rawVal}
-                          className="bg-white px-4 py-3 font-medium text-[#0F172A] lg:sticky lg:inset-inline-start-0"
+                          className="bg-[#FAF8EE] px-4 py-3 font-semibold text-[#0D1B2A] lg:sticky lg:inset-inline-start-0"
                         >
                           {col.render(row)}
                         </th>
@@ -153,7 +153,7 @@ export function DataTable<T extends { id: string }>({
                         key={col.key}
                         data-label={col.label}
                         data-value={rawVal}
-                        className={`px-4 py-3 text-[#0F172A] ${col.align === 'right' ? 'text-right tabular-nums' : ''}`}
+                        className={`px-4 py-3 text-[#1B263B] ${col.align === 'right' ? 'text-right tabular-nums' : ''}`}
                       >
                         {col.render(row)}
                       </td>

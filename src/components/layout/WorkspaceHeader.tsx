@@ -20,6 +20,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   'manage-industries': 'Manage Industries',
   analytics: 'Reports & Analytics',
   notifications: 'Notifications',
+  'user-management': 'User Management',
   settings: 'Settings',
 };
 

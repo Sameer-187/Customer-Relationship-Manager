@@ -26,9 +26,10 @@ export const DashboardView: React.FC = () => {
     tasks,
     communications,
     industries,
+    permissions,
     setActiveSection,
     toggleTaskStatus,
-    loadStarterData,
+    resetDemoData,
     isSyncing,
   } = useCrmStore();
 
@@ -175,14 +176,16 @@ export const DashboardView: React.FC = () => {
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             New Deal
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveSection('manage-industries')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4C4A8] bg-[#D4C4A8]/55 px-3.5 py-2 text-xs font-semibold text-[#0D1B2A] transition-all hover:bg-[#D4C4A8] active:scale-[0.98]"
-          >
-            <Layers className="h-3.5 w-3.5 text-[#1B263B]" aria-hidden="true" />
-            Manage Industries ({Object.keys(industries).length})
-          </button>
+          {permissions.canManageIndustries && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('manage-industries')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4C4A8] bg-[#D4C4A8]/55 px-3.5 py-2 text-xs font-semibold text-[#0D1B2A] transition-all hover:bg-[#D4C4A8] active:scale-[0.98]"
+            >
+              <Layers className="h-3.5 w-3.5 text-[#1B263B]" aria-hidden="true" />
+              Manage Industries ({Object.keys(industries).length})
+            </button>
+          )}
         </div>
       </div>
 
@@ -190,19 +193,23 @@ export const DashboardView: React.FC = () => {
       {customers.length === 0 && leads.length === 0 && deals.length === 0 && projects.length === 0 && (
         <section className="crm-beige-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-sm font-bold text-[#0D1B2A]">Your PostgreSQL CRM workspace is ready</h2>
+            <h2 className="text-sm font-bold text-[#0D1B2A]">Your local IndexedDB CRM workspace is ready</h2>
             <p className="mt-0.5 text-xs text-[#1B263B]">
-              Start adding customers, leads, or deals above, or load starter INR sample records into your database.
+              {permissions.isAdmin
+                ? 'Start adding customers, leads, or deals above, or restore starter INR sample records.'
+                : 'Start adding assigned customers, leads, or deals using the quick actions above.'}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isSyncing}
-            onClick={() => void loadStarterData()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0D1B2A] px-3.5 py-2 text-xs font-semibold text-[#F4F1DE] hover:bg-[#1B263B] disabled:opacity-60"
-          >
-            Load Starter Sample Data
-          </button>
+          {permissions.isAdmin && (
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => void resetDemoData()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0D1B2A] px-3.5 py-2 text-xs font-semibold text-[#F4F1DE] hover:bg-[#1B263B] disabled:opacity-60"
+            >
+              Load Starter Sample Data
+            </button>
+          )}
         </section>
       )}
 
@@ -269,7 +276,7 @@ export const DashboardView: React.FC = () => {
             }
             icon={IndianRupee}
             accent="navy"
-            onClick={() => setActiveSection('analytics')}
+            onClick={permissions.canViewAnalytics ? () => setActiveSection('analytics') : undefined}
           />
         </div>
       </div>
@@ -287,13 +294,15 @@ export const DashboardView: React.FC = () => {
                 Contracted revenue, open pipeline, weighted forecast, and closed-won deals in INR
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveSection('analytics')}
-              className="inline-flex items-center gap-1 self-start text-xs font-semibold text-[#415A77] hover:text-[#0D1B2A] hover:underline sm:self-auto"
-            >
-              Full Reports <ArrowRight className="h-3 w-3" aria-hidden="true" />
-            </button>
+            {permissions.canViewAnalytics && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('analytics')}
+                className="inline-flex items-center gap-1 self-start text-xs font-semibold text-[#415A77] hover:text-[#0D1B2A] hover:underline sm:self-auto"
+              >
+                Full Reports <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {hasAnyRevenue ? (

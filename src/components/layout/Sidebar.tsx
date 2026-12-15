@@ -7,16 +7,17 @@ import {
   FolderKanban,
   Layers,
   LayoutDashboard,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Settings,
+  ShieldCheck,
   TrendingUp,
   X,
 } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
 import { NavSection } from '../../types/crm';
+import { ROLE_LABELS } from '../../utils/permissions';
 
 interface SidebarProps {
   drawerOpen: boolean;
@@ -38,8 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ drawerOpen, onDrawerStateChang
     setSidebarCollapsed,
     notifications,
     userProfile,
-    signOut,
-    session,
+    permissions,
   } = useCrmStore();
 
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
@@ -462,130 +462,167 @@ export const Sidebar: React.FC<SidebarProps> = ({ drawerOpen, onDrawerStateChang
             )}
           </div>
 
-          {/* Expandable Industries Section (with dynamic industry workspaces) */}
-          <div>
+          {/* Expandable Industries Section (Admin & Manager only) */}
+          {permissions.canViewWorkspaces && (
+            <div>
+              <button
+                type="button"
+                onClick={() => toggleGroup('industries', collapsed)}
+                aria-expanded={!collapsed && openGroups.industries}
+                title={
+                  collapsed
+                    ? permissions.canManageIndustries
+                      ? 'Industries & Manage Industries'
+                      : 'Industries'
+                    : undefined
+                }
+                className={directButtonClass(isIndustriesActive)}
+              >
+                {isIndustriesActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#D4C4A8]"
+                  />
+                )}
+                <Layers
+                  className={`h-4 w-4 shrink-0 ${
+                    isIndustriesActive ? 'text-[#D4C4A8]' : 'text-[#778D7A] group-hover:text-[#F4F1DE]'
+                  }`}
+                  aria-hidden="true"
+                />
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 truncate text-left">Industries</span>
+                    <span className="mr-1 rounded-full bg-[#1B263B] px-1.5 py-0.5 text-[10px] font-semibold text-[#D4C4A8] tabular-nums">
+                      {industryList.length}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-[#D4C4A8] transition-transform duration-200 ${
+                        openGroups.industries ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </button>
+
+              {!collapsed && (
+                <div className="sidebar-accordion" data-open={openGroups.industries}>
+                  <div>
+                    <div className="mt-1 space-y-0.5 border-l border-[#415A77]/50 pl-3 ml-5">
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('workspaces')}
+                        aria-current={activeSection === 'workspaces' ? 'page' : undefined}
+                        className={subButtonClass(activeSection === 'workspaces')}
+                      >
+                        <span>All Workspaces</span>
+                      </button>
+                      {permissions.canManageIndustries && (
+                        <button
+                          type="button"
+                          onClick={() => navigateTo('manage-industries')}
+                          aria-current={activeSection === 'manage-industries' ? 'page' : undefined}
+                          className={subButtonClass(activeSection === 'manage-industries')}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <Plus className="h-3.5 w-3.5 text-[#778D7A]" aria-hidden="true" />
+                            <span>Manage Industries</span>
+                          </span>
+                        </button>
+                      )}
+
+                      <div className="pt-1.5">
+                        <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#D4C4A8]/75">
+                          Active Workspaces
+                        </div>
+                        <div className="max-h-44 space-y-0.5 overflow-y-auto pr-1">
+                          {industryList.map((ind) => {
+                            const isIndSelected =
+                              activeSection === 'workspaces' &&
+                              (focusedIndustry === ind.id || workspaceScope === ind.id);
+                            return (
+                              <button
+                                key={ind.id}
+                                type="button"
+                                onClick={() => {
+                                  setFocusedIndustry(ind.id);
+                                  setWorkspaceScope(ind.id);
+                                  navigateTo('workspaces');
+                                }}
+                                className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs transition-colors ${
+                                  isIndSelected
+                                    ? 'bg-[#1B263B] font-semibold text-white'
+                                    : 'font-medium text-[#F4F1DE]/80 hover:bg-[#1B263B]/70 hover:text-white'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2 w-2 shrink-0 rounded-full ring-1 ring-[#F4F1DE]/30"
+                                  style={{ backgroundColor: ind.accentHex }}
+                                />
+                                <span className="truncate">{ind.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Reports & Analytics (Admin & Manager only) */}
+          {permissions.canViewAnalytics && (
             <button
               type="button"
-              onClick={() => toggleGroup('industries', collapsed)}
-              aria-expanded={!collapsed && openGroups.industries}
-              title={collapsed ? 'Industries & Manage Industries' : undefined}
-              className={directButtonClass(isIndustriesActive)}
+              onClick={() => navigateTo('analytics')}
+              aria-current={activeSection === 'analytics' ? 'page' : undefined}
+              title={collapsed ? 'Reports & Analytics' : undefined}
+              className={directButtonClass(activeSection === 'analytics')}
             >
-              {isIndustriesActive && (
+              {activeSection === 'analytics' && (
                 <span
                   aria-hidden="true"
                   className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#D4C4A8]"
                 />
               )}
-              <Layers
+              <BarChart3
                 className={`h-4 w-4 shrink-0 ${
-                  isIndustriesActive ? 'text-[#D4C4A8]' : 'text-[#778D7A] group-hover:text-[#F4F1DE]'
+                  activeSection === 'analytics' ? 'text-[#D4C4A8]' : 'text-[#778D7A] group-hover:text-[#F4F1DE]'
                 }`}
                 aria-hidden="true"
               />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 truncate text-left">Industries</span>
-                  <span className="mr-1 rounded-full bg-[#1B263B] px-1.5 py-0.5 text-[10px] font-semibold text-[#D4C4A8] tabular-nums">
-                    {industryList.length}
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 text-[#D4C4A8] transition-transform duration-200 ${
-                      openGroups.industries ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </>
-              )}
+              {!collapsed && <span className="truncate">Reports &amp; Analytics</span>}
             </button>
+          )}
 
-            {!collapsed && (
-              <div className="sidebar-accordion" data-open={openGroups.industries}>
-                <div>
-                  <div className="mt-1 space-y-0.5 border-l border-[#415A77]/50 pl-3 ml-5">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('workspaces')}
-                      aria-current={activeSection === 'workspaces' ? 'page' : undefined}
-                      className={subButtonClass(activeSection === 'workspaces')}
-                    >
-                      <span>All Workspaces</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('manage-industries')}
-                      aria-current={activeSection === 'manage-industries' ? 'page' : undefined}
-                      className={subButtonClass(activeSection === 'manage-industries')}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Plus className="h-3.5 w-3.5 text-[#778D7A]" aria-hidden="true" />
-                        <span>Manage Industries</span>
-                      </span>
-                    </button>
-
-                    <div className="pt-1.5">
-                      <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#D4C4A8]/75">
-                        Active Workspaces
-                      </div>
-                      <div className="max-h-44 space-y-0.5 overflow-y-auto pr-1">
-                        {industryList.map((ind) => {
-                          const isIndSelected =
-                            activeSection === 'workspaces' &&
-                            (focusedIndustry === ind.id || workspaceScope === ind.id);
-                          return (
-                            <button
-                              key={ind.id}
-                              type="button"
-                              onClick={() => {
-                                setFocusedIndustry(ind.id);
-                                setWorkspaceScope(ind.id);
-                                navigateTo('workspaces');
-                              }}
-                              className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs transition-colors ${
-                                isIndSelected
-                                  ? 'bg-[#1B263B] font-semibold text-white'
-                                  : 'font-medium text-[#F4F1DE]/80 hover:bg-[#1B263B]/70 hover:text-white'
-                              }`}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="h-2 w-2 shrink-0 rounded-full ring-1 ring-[#F4F1DE]/30"
-                                style={{ backgroundColor: ind.accentHex }}
-                              />
-                              <span className="truncate">{ind.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Reports & Analytics */}
-          <button
-            type="button"
-            onClick={() => navigateTo('analytics')}
-            aria-current={activeSection === 'analytics' ? 'page' : undefined}
-            title={collapsed ? 'Reports & Analytics' : undefined}
-            className={directButtonClass(activeSection === 'analytics')}
-          >
-            {activeSection === 'analytics' && (
-              <span
+          {/* User Management (Admin only) */}
+          {permissions.canManageUsers && (
+            <button
+              type="button"
+              onClick={() => navigateTo('user-management')}
+              aria-current={activeSection === 'user-management' ? 'page' : undefined}
+              title={collapsed ? 'User Management' : undefined}
+              className={directButtonClass(activeSection === 'user-management')}
+            >
+              {activeSection === 'user-management' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#D4C4A8]"
+                />
+              )}
+              <ShieldCheck
+                className={`h-4 w-4 shrink-0 ${
+                  activeSection === 'user-management' ? 'text-[#D4C4A8]' : 'text-[#778D7A] group-hover:text-[#F4F1DE]'
+                }`}
                 aria-hidden="true"
-                className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#D4C4A8]"
               />
-            )}
-            <BarChart3
-              className={`h-4 w-4 shrink-0 ${
-                activeSection === 'analytics' ? 'text-[#D4C4A8]' : 'text-[#778D7A] group-hover:text-[#F4F1DE]'
-              }`}
-              aria-hidden="true"
-            />
-            {!collapsed && <span className="truncate">Reports &amp; Analytics</span>}
-          </button>
+              {!collapsed && <span className="truncate">User Management</span>}
+            </button>
+          )}
         </nav>
 
         {/* Bottom: Notifications, Settings & User Profile */}
@@ -662,21 +699,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ drawerOpen, onDrawerStateChang
               {!collapsed && (
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-white">{userProfile.name}</div>
-                  <div className="truncate text-[11px] text-[#D4C4A8]">{userProfile.role}</div>
+                  <div className="truncate text-[11px] text-[#D4C4A8]">
+                    {ROLE_LABELS[userProfile.role]} · Local DB
+                  </div>
                 </div>
               )}
             </button>
-            {session && (
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                title="Sign out"
-                aria-label="Sign out"
-                className="rounded-lg p-1.5 text-[#D4C4A8] transition-colors hover:bg-[#0D1B2A] hover:text-white focus-visible:outline-2 focus-visible:outline-[#D4C4A8]"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
           </div>
         </div>
       </div>

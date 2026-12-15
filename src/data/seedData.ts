@@ -1,21 +1,98 @@
-import {
+import type {
   CommunicationRecord,
   Customer,
   Deal,
   Lead,
+  LocalEmployee,
   NotificationItem,
   Project,
   TaskItem,
   UserProfile,
-} from '../types/crm';
+  UserRoleRecord,
+} from '../types/crm.ts';
+
+export const SEED_EMPLOYEES: LocalEmployee[] = [
+  {
+    id: 'emp-admin-1',
+    name: 'Aarav Sharma',
+    email: 'aarav.sharma@enterprise-crm.in',
+    role: 'ADMIN',
+    status: 'Active',
+    region: 'India (IST)',
+    emailDigest: true,
+    createdAt: '2026-11-01',
+  },
+  {
+    id: 'emp-manager-1',
+    name: 'Neha Joshi',
+    email: 'neha.joshi@enterprise-crm.in',
+    role: 'MANAGER',
+    status: 'Active',
+    region: 'India (IST)',
+    emailDigest: true,
+    createdAt: '2026-11-05',
+  },
+  {
+    id: 'emp-staff-1',
+    name: 'Karan Verma',
+    email: 'karan.verma@enterprise-crm.in',
+    role: 'EMPLOYEE',
+    status: 'Active',
+    region: 'India (IST)',
+    emailDigest: true,
+    createdAt: '2026-11-10',
+  },
+];
+
+export const SEED_USER_ROLES: UserRoleRecord[] = [
+  {
+    role: 'ADMIN',
+    label: 'Admin',
+    description: 'Full access to all CRM workspaces, records, deletion, backups, and local user roles.',
+    capabilities: [
+      'view_all_records',
+      'create_edit_all',
+      'delete_records',
+      'manage_industries',
+      'manage_users',
+      'backup_restore',
+      'view_analytics',
+    ],
+    updatedAt: '2026-12-15',
+  },
+  {
+    role: 'MANAGER',
+    label: 'Manager',
+    description: 'View, add, and edit all operational CRM records and analytics; cannot delete important records or manage users/settings.',
+    capabilities: [
+      'view_all_records',
+      'create_edit_all',
+      'reassign_records',
+      'view_analytics',
+    ],
+    updatedAt: '2026-12-15',
+  },
+  {
+    role: 'EMPLOYEE',
+    label: 'Employee',
+    description: 'Daily work access for owned or assigned customers, leads, pipeline deals, projects, tasks, and activities.',
+    capabilities: [
+      'view_assigned_records',
+      'create_edit_assigned',
+    ],
+    updatedAt: '2026-12-15',
+  },
+];
 
 export const SEED_USER_PROFILE: UserProfile = {
+  id: 'emp-admin-1',
   name: 'Aarav Sharma',
-  role: 'Sales Director',
+  role: 'ADMIN',
   email: 'aarav.sharma@enterprise-crm.in',
   region: 'India (IST)',
   currency: 'INR',
   emailDigest: true,
+  status: 'Active',
 };
 
 /**
@@ -24,6 +101,8 @@ export const SEED_USER_PROFILE: UserProfile = {
 export const SEED_CUSTOMERS: Customer[] = [
   {
     id: 'cust-demo-1',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-staff-1',
     name: 'Pragati FinServe Tech',
     industry: 'it-software',
     tier: 'Mid-Market',
@@ -43,6 +122,8 @@ export const SEED_CUSTOMERS: Customer[] = [
   },
   {
     id: 'cust-demo-2',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-manager-1',
     name: 'SuryaGrid Renewables Pvt Ltd',
     industry: 'solar',
     tier: 'Enterprise',
@@ -66,6 +147,8 @@ export const SEED_CUSTOMERS: Customer[] = [
 export const SEED_LEADS: Lead[] = [
   {
     id: 'lead-demo-1',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-staff-1',
     company: 'Navkar Precision Works',
     contactName: 'Vikram Desai',
     email: 'vikram@navkarprecision.in',
@@ -85,6 +168,8 @@ export const SEED_LEADS: Lead[] = [
   },
   {
     id: 'lead-demo-2',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-manager-1',
     company: 'SenseEdge IoT Labs',
     contactName: 'Ananya Iyer',
     email: 'ananya@senseedge.in',
@@ -108,6 +193,8 @@ export const SEED_LEADS: Lead[] = [
 export const SEED_DEALS: Deal[] = [
   {
     id: 'deal-demo-1',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-staff-1',
     title: 'Annual CRM & Portal License',
     customerId: 'cust-demo-1',
     customerName: 'Pragati FinServe Tech',
@@ -122,6 +209,8 @@ export const SEED_DEALS: Deal[] = [
   },
   {
     id: 'deal-demo-2',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-manager-1',
     title: 'Rooftop Fleet Tracking Suite',
     customerId: 'cust-demo-2',
     customerName: 'SuryaGrid Renewables Pvt Ltd',
@@ -139,6 +228,8 @@ export const SEED_DEALS: Deal[] = [
 export const SEED_PROJECTS: Project[] = [
   {
     id: 'proj-demo-1',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-staff-1',
     name: 'Client Portal Onboarding',
     customerId: 'cust-demo-1',
     customerName: 'Pragati FinServe Tech',
@@ -154,6 +245,8 @@ export const SEED_PROJECTS: Project[] = [
   },
   {
     id: 'proj-demo-2',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-manager-1',
     name: 'Solar Site Workflow Setup',
     customerId: 'cust-demo-2',
     customerName: 'SuryaGrid Renewables Pvt Ltd',
@@ -172,6 +265,8 @@ export const SEED_PROJECTS: Project[] = [
 export const SEED_TASKS: TaskItem[] = [
   {
     id: 'task-demo-1',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-staff-1',
     title: 'Send finalized commercial proposal to Pragati FinServe',
     industry: 'it-software',
     relatedProject: 'Client Portal Onboarding',
@@ -182,6 +277,8 @@ export const SEED_TASKS: TaskItem[] = [
   },
   {
     id: 'task-demo-2',
+    userId: 'emp-admin-1',
+    assignedTo: 'emp-manager-1',
     title: 'Collect Discom approval documents from SuryaGrid',
     industry: 'solar',
     relatedProject: 'Solar Site Workflow Setup',
@@ -195,6 +292,7 @@ export const SEED_TASKS: TaskItem[] = [
 export const SEED_COMMUNICATIONS: CommunicationRecord[] = [
   {
     id: 'comm-demo-1',
+    userId: 'emp-staff-1',
     channel: 'Meeting',
     subject: 'Product Walkthrough & Pricing Review',
     customerId: 'cust-demo-1',
@@ -207,6 +305,7 @@ export const SEED_COMMUNICATIONS: CommunicationRecord[] = [
   },
   {
     id: 'comm-demo-2',
+    userId: 'emp-manager-1',
     channel: 'Call',
     subject: 'Onboarding Kickoff Call',
     customerId: 'cust-demo-2',

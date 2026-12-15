@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Building2, Mail, MapPin, Phone, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Mail, MapPin, Pencil, Phone, Plus, Search, Trash2 } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
 import { AccountTier, Customer, CustomerStatus, IndustryId, WorkspaceScope } from '../../types/crm';
 import { formatCurrency, formatDate } from '../../utils/format';
@@ -12,6 +12,7 @@ import { SlideDrawer } from '../ui/SlideDrawer';
 export const CustomersView: React.FC = () => {
   const {
     customers,
+    leads,
     deals,
     projects,
     communications,
@@ -22,12 +23,16 @@ export const CustomersView: React.FC = () => {
     updateCustomer,
     deleteCustomer,
     userProfile,
+    permissions,
+    teamMembers,
+    activeEmployeeId,
   } = useCrmStore();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const industryList = Object.values(industries);
   const defaultIndustry: IndustryId =
@@ -41,7 +46,19 @@ export const CustomersView: React.FC = () => {
   const [formTier, setFormTier] = useState<AccountTier>('Mid-Market');
   const [formStatus, setFormStatus] = useState<CustomerStatus>('Active');
   const [formArr, setFormArr] = useState('300000');
+  const [formAssignedTo, setFormAssignedTo] = useState<string>('');
   const [formCustom, setFormCustom] = useState<Record<string, string | number>>({});
+
+  const [editName, setEditName] = useState('');
+  const [editIndustry, setEditIndustry] = useState<IndustryId>(defaultIndustry);
+  const [editContact, setEditContact] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editTier, setEditTier] = useState<AccountTier>('Mid-Market');
+  const [editStatus, setEditStatus] = useState<CustomerStatus>('Active');
+  const [editArr, setEditArr] = useState('0');
+  const [editAssignedTo, setEditAssignedTo] = useState<string>('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -117,14 +134,56 @@ export const CustomersView: React.FC = () => {
 
   const handleOpenCreate = () => {
     setFormIndustry(workspaceScope === 'all' ? (industryList[0]?.id ?? 'general') : workspaceScope);
+    setFormAssignedTo(activeEmployeeId || userProfile.id || '');
     setFormCustom({});
     setCreateOpen(true);
+  };
+
+  const handleOpenEdit = (customer: Customer) => {
+    setEditName(customer.name);
+    setEditIndustry(customer.industry);
+    setEditContact(customer.primaryContact);
+    setEditEmail(customer.email);
+    setEditPhone(customer.phone);
+    setEditLocation(customer.location);
+    setEditTier(customer.tier);
+    setEditStatus(customer.status);
+    setEditArr(String(customer.annualValue));
+    setEditAssignedTo(customer.assignedTo ?? customer.userId ?? '');
+    setEditOpen(true);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCustomer || !editName.trim() || !editContact.trim()) return;
+    const assignedMember = teamMembers.find((m) => m.id === editAssignedTo);
+    const patch: Partial<Customer> = {
+      name: editName.trim(),
+      industry: editIndustry,
+      primaryContact: editContact.trim(),
+      email: editEmail.trim(),
+      phone: editPhone.trim(),
+      location: editLocation.trim(),
+      tier: editTier,
+      status: editStatus,
+      annualValue: Number(editArr) || 0,
+    };
+    if (permissions.canReassignRecords && editAssignedTo) {
+      patch.assignedTo = editAssignedTo;
+      if (assignedMember) {
+        patch.owner = assignedMember.name;
+      }
+    }
+    await updateCustomer(selectedCustomer.id, patch);
+    setEditOpen(false);
   };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim() || !formContact.trim()) return;
+    const assignedMember = teamMembers.find((m) => m.id === formAssignedTo);
     const created = await addCustomer({
+      assignedTo: (permissions.canReassignRecords && formAssignedTo) ? formAssignedTo : (activeEmployeeId || null),
       name: formName.trim(),
       industry: formIndustry,
       tier: formTier,
@@ -134,7 +193,7 @@ export const CustomersView: React.FC = () => {
       phone: formPhone.trim() || '+91 98000 00000',
       location: formLocation.trim() || 'Bengaluru, KA',
       annualValue: Number(formArr) || 0,
-      owner: userProfile.name,
+      owner: assignedMember?.name ?? userProfile.name,
       customFields: formCustom,
     });
     setFormName('');
@@ -325,7 +384,34 @@ export const CustomersView: React.FC = () => {
               </div>
             </section>
 
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#415A77]">
+                  Linked Leads
+                </h3>
+                <ul className="mt-2.5 space-y-2">
+                  {leads
+                    .filter(
+                      (l) =>
+                        l.customerId === selectedCustomer.id ||
+                        l.convertedCustomerId === selectedCustomer.id
+                    )
+                    .map((l) => (
+                      <li key={l.id} className="flex items-center justify-between text-xs">
+                        <span className="truncate font-semibold text-[#0D1B2A]">{l.contactName}</span>
+                        <span className="ml-2 shrink-0 font-bold text-[#415A77]">{l.status}</span>
+                      </li>
+                    ))}
+                  {leads.filter(
+                    (l) =>
+                      l.customerId === selectedCustomer.id ||
+                      l.convertedCustomerId === selectedCustomer.id
+                  ).length === 0 && (
+                    <li className="text-xs text-[#415A77]">No leads linked yet.</li>
+                  )}
+                </ul>
+              </div>
+
               <div className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] p-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#415A77]">
                   Linked Deals
@@ -393,18 +479,29 @@ export const CustomersView: React.FC = () => {
               </div>
             </section>
 
-            <div className="flex justify-end border-t border-[#D4C4A8] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D4C4A8] pt-4">
               <button
                 type="button"
-                onClick={() => {
-                  deleteCustomer(selectedCustomer.id);
-                  setSelectedId(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#1B263B] bg-[#1B263B] px-3 py-1.5 text-xs font-semibold text-[#F4F1DE] hover:bg-[#0D1B2A]"
+                onClick={() => handleOpenEdit(selectedCustomer)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4C4A8] bg-[#EDE6D3] px-3 py-1.5 text-xs font-semibold text-[#0D1B2A] hover:border-[#415A77]"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Delete Customer
+                <Pencil className="h-3.5 w-3.5 text-[#415A77]" aria-hidden="true" />
+                Edit Customer
               </button>
+
+              {permissions.canDeleteRecords && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void deleteCustomer(selectedCustomer.id);
+                    setSelectedId(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1B263B] bg-[#1B263B] px-3 py-1.5 text-xs font-semibold text-[#F4F1DE] hover:bg-[#0D1B2A]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete Customer
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -513,7 +610,7 @@ export const CustomersView: React.FC = () => {
                 className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className={permissions.canReassignRecords && teamMembers.length > 0 ? '' : 'sm:col-span-2'}>
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Segment</label>
               <select
                 value={formTier}
@@ -525,6 +622,24 @@ export const CustomersView: React.FC = () => {
                 <option value="Small Business">Small Business</option>
               </select>
             </div>
+            {permissions.canReassignRecords && teamMembers.length > 0 && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">
+                  Assigned Owner
+                </label>
+                <select
+                  value={formAssignedTo}
+                  onChange={(e) => setFormAssignedTo(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                >
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-[#D4C4A8] bg-[#EDE6D3]/60 p-3.5">
@@ -584,6 +699,150 @@ export const CustomersView: React.FC = () => {
               className="rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B263B]"
             >
               Save Customer
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      {/* Edit Customer Modal */}
+      <ModalDialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Customer"
+        subtitle="Update customer organization details"
+      >
+        <form onSubmit={handleEditSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Company Name *</label>
+              <input
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Industry *</label>
+              <select
+                value={editIndustry}
+                onChange={(e) => setEditIndustry(e.target.value as IndustryId)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              >
+                {industryList.map((ind) => (
+                  <option key={ind.id} value={ind.id}>
+                    {ind.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Contact Person *</label>
+              <input
+                type="text"
+                required
+                value={editContact}
+                onChange={(e) => setEditContact(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Email</label>
+              <input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Phone</label>
+              <input
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Location</label>
+              <input
+                type="text"
+                value={editLocation}
+                onChange={(e) => setEditLocation(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] focus:border-[#415A77] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">
+                Annual Contract Value (₹ INR)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={editArr}
+                onChange={(e) => setEditArr(e.target.value)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Status</label>
+              <select
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as CustomerStatus)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+              >
+                <option value="Active">Active</option>
+                <option value="Onboarding">Onboarding</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Segment</label>
+              <select
+                value={editTier}
+                onChange={(e) => setEditTier(e.target.value as AccountTier)}
+                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+              >
+                <option value="Enterprise">Enterprise</option>
+                <option value="Mid-Market">Mid-Market</option>
+                <option value="Small Business">Small Business</option>
+              </select>
+            </div>
+            {permissions.canReassignRecords && teamMembers.length > 0 && (
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">
+                  Assigned Owner
+                </label>
+                <select
+                  value={editAssignedTo}
+                  onChange={(e) => setEditAssignedTo(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                >
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-[#D4C4A8] pt-4">
+            <button
+              type="button"
+              onClick={() => setEditOpen(false)}
+              className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-4 py-2 text-xs font-semibold text-[#1B263B] hover:border-[#415A77]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B263B]"
+            >
+              Update Customer
             </button>
           </div>
         </form>

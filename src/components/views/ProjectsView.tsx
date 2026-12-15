@@ -15,6 +15,10 @@ export const ProjectsView: React.FC = () => {
     setWorkspaceScope,
     addProject,
     updateProject,
+    permissions,
+    teamMembers,
+    activeEmployeeId,
+    userProfile,
   } = useCrmStore();
 
   const industryList = Object.values(industries);
@@ -28,6 +32,7 @@ export const ProjectsView: React.FC = () => {
   const [formStartDate, setFormStartDate] = useState('2026-12-15');
   const [formDueDate, setFormDueDate] = useState('2027-02-15');
   const [formEngineer, setFormEngineer] = useState('Karan Verma');
+  const [formAssignedTo, setFormAssignedTo] = useState(activeEmployeeId || userProfile.id || '');
   const [formSummary, setFormSummary] = useState('');
 
   const filtered = useMemo(() => {
@@ -48,10 +53,12 @@ export const ProjectsView: React.FC = () => {
     e.preventDefault();
     if (!formName.trim()) return;
     const customer = customers.find((c) => c.id === formCustomerId) ?? customers[0];
+    const assignedMember = teamMembers.find((m) => m.id === formAssignedTo);
     const industry: IndustryId =
       customer?.industry ??
       (workspaceScope === 'all' ? (industryList[0]?.id ?? 'general') : workspaceScope);
     await addProject({
+      assignedTo: (permissions.canReassignRecords && formAssignedTo) ? formAssignedTo : (activeEmployeeId || null),
       name: formName.trim(),
       customerId: customer?.id ?? 'cust-custom',
       customerName: customer?.name ?? 'Customer',
@@ -62,7 +69,7 @@ export const ProjectsView: React.FC = () => {
       budget: Number(formBudget) || 0,
       startDate: formStartDate,
       dueDate: formDueDate,
-      leadEngineer: formEngineer.trim() || 'Project Team',
+      leadEngineer: assignedMember?.name ?? (formEngineer.trim() || 'Project Team'),
       deliverableSummary: formSummary.trim() || 'Implementation milestones.',
     });
     setFormName('');
@@ -287,12 +294,30 @@ export const ProjectsView: React.FC = () => {
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Assigned Lead</label>
-              <input
-                type="text"
-                value={formEngineer}
-                onChange={(e) => setFormEngineer(e.target.value)}
-                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
-              />
+              {permissions.canReassignRecords && teamMembers.length > 0 ? (
+                <select
+                  value={formAssignedTo}
+                  onChange={(e) => {
+                    setFormAssignedTo(e.target.value);
+                    const member = teamMembers.find((m) => m.id === e.target.value);
+                    if (member) setFormEngineer(member.name);
+                  }}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                >
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={formEngineer}
+                  onChange={(e) => setFormEngineer(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                />
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Scope Summary</label>

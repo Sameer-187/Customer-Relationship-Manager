@@ -20,6 +20,10 @@ export type IndustryIconName =
 
 export type WorkspaceScope = 'all' | IndustryId;
 
+export type UserRole = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+
+export type AccountStatus = 'Active' | 'Pending Registration' | 'Disabled';
+
 export type NavSection =
   | 'dashboard'
   | 'workspaces'
@@ -32,6 +36,7 @@ export type NavSection =
   | 'communication'
   | 'analytics'
   | 'notifications'
+  | 'user-management'
   | 'settings';
 
 export type CustomerStatus = 'Active' | 'Onboarding' | 'Inactive';
@@ -97,6 +102,8 @@ export interface IndustryConfig {
 
 export interface Customer {
   id: string;
+  userId?: string;
+  assignedTo?: string | null;
   name: string;
   industry: IndustryId;
   tier: AccountTier;
@@ -113,6 +120,11 @@ export interface Customer {
 
 export interface Lead {
   id: string;
+  userId?: string;
+  assignedTo?: string | null;
+  customerId?: string;
+  customerName?: string;
+  convertedCustomerId?: string;
   company: string;
   contactName: string;
   email: string;
@@ -129,6 +141,8 @@ export interface Lead {
 
 export interface Deal {
   id: string;
+  userId?: string;
+  assignedTo?: string | null;
   title: string;
   customerId: string;
   customerName: string;
@@ -144,6 +158,8 @@ export interface Deal {
 
 export interface Project {
   id: string;
+  userId?: string;
+  assignedTo?: string | null;
   name: string;
   customerId: string;
   customerName: string;
@@ -160,6 +176,8 @@ export interface Project {
 
 export interface TaskItem {
   id: string;
+  userId?: string;
+  assignedTo?: string | null;
   title: string;
   industry: IndustryId;
   relatedProject: string;
@@ -171,6 +189,7 @@ export interface TaskItem {
 
 export interface CommunicationRecord {
   id: string;
+  userId?: string;
   channel: CommChannel;
   subject: string;
   customerId: string;
@@ -194,10 +213,90 @@ export interface NotificationItem {
 }
 
 export interface UserProfile {
+  id?: string;
   name: string;
-  role: string;
+  role: UserRole;
   email: string;
   region: string;
   currency: 'INR';
   emailDigest: boolean;
+  status?: 'Active' | 'Disabled';
+}
+
+export interface ManagedUserRecord {
+  id: string;
+  userId?: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: AccountStatus;
+  createdAt: string;
+  isCurrentUser: boolean;
+  isPendingRegistration: boolean;
+}
+
+export interface LocalEmployee {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: 'Active' | 'Disabled';
+  region: string;
+  emailDigest: boolean;
+  createdAt: string;
+}
+
+export interface UserRoleRecord {
+  role: UserRole;
+  label: string;
+  description: string;
+  capabilities: string[];
+  updatedAt: string;
+}
+
+export interface CrmSettingsRecord {
+  key: string;
+  value: unknown;
+  updatedAt: string;
+}
+
+export interface CrmBackupPayload {
+  app: 'customer-relationship-manager';
+  schemaVersion: number;
+  exportedAt: string;
+  data: {
+    industries: IndustryConfig[];
+    customers: Customer[];
+    leads: Lead[];
+    deals: Deal[];
+    projects: Project[];
+    tasks: TaskItem[];
+    activities: CommunicationRecord[];
+    notifications: NotificationItem[];
+    employees: LocalEmployee[];
+    user_roles: UserRoleRecord[];
+    crm_settings: CrmSettingsRecord[];
+  };
+}
+
+export interface CrmBackupSummary {
+  exportedAt: string;
+  schemaVersion: number;
+  counts: {
+    industries: number;
+    customers: number;
+    leads: number;
+    deals: number;
+    projects: number;
+    tasks: number;
+    activities: number;
+    employees: number;
+  };
+}
+
+export interface TeamMemberSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
 }

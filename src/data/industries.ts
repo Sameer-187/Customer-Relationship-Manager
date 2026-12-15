@@ -1,4 +1,4 @@
-import { IndustryConfig, IndustryIconName, IndustryId } from '../types/crm';
+import type { IndustryConfig, IndustryIconName, IndustryId } from '../types/crm.ts';
 
 export const INDUSTRY_ICON_OPTIONS: Array<{ id: IndustryIconName; label: string }> = [
   { id: 'briefcase', label: 'Business' },

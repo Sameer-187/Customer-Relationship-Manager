@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Eye, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useCrmStore } from '../../store/useCrmStore';
 import { INDUSTRY_COLOR_OPTIONS, INDUSTRY_ICON_OPTIONS } from '../../data/industries';
 import { IndustryConfig, IndustryIconName } from '../../types/crm';
@@ -14,13 +14,36 @@ export const ManageIndustriesView: React.FC = () => {
     deals,
     projects,
     tasks,
+    permissions,
     createIndustry,
     updateIndustry,
     deleteIndustry,
+    updateCustomer,
     setFocusedIndustry,
     setWorkspaceScope,
     setActiveSection,
   } = useCrmStore();
+
+  if (!permissions.canManageIndustries) {
+    return (
+      <div className="crm-panel mx-auto max-w-xl rounded-2xl p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1B263B] text-[#D4C4A8]">
+          <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <h1 className="mt-4 text-lg font-bold text-[#0D1B2A]">Admin Access Required</h1>
+        <p className="mt-1.5 text-sm text-[#415A77]">
+          Industry configuration and deletion are restricted to Administrators.
+        </p>
+        <button
+          type="button"
+          onClick={() => setActiveSection('dashboard')}
+          className="mt-5 rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B263B]"
+        >
+          Return to Dashboard
+        </button>
+      </div>
+    );
+  }
 
   const industryList = Object.values(industries);
 
@@ -30,7 +53,10 @@ export const ManageIndustriesView: React.FC = () => {
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState<IndustryIconName>('briefcase');
   const [accentHex, setAccentHex] = useState<string>(INDUSTRY_COLOR_OPTIONS[0].hex);
+  const [stagesText, setStagesText] = useState('');
 
+  const [detailsTarget, setDetailsTarget] = useState<IndustryConfig | null>(null);
+  const [assignCustomerId, setAssignCustomerId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<IndustryConfig | null>(null);
 
   const openCreateModal = () => {
@@ -39,6 +65,7 @@ export const ManageIndustriesView: React.FC = () => {
     setDescription('');
     setIcon('briefcase');
     setAccentHex(INDUSTRY_COLOR_OPTIONS[0].hex);
+    setStagesText('Lead Intake, Discovery, Proposal, Negotiation, Closed Won');
     setFormOpen(true);
   };
 
@@ -48,6 +75,7 @@ export const ManageIndustriesView: React.FC = () => {
     setDescription(ind.description);
     setIcon(ind.icon);
     setAccentHex(ind.accentHex);
+    setStagesText(ind.pipelineStages.join(', '));
     setFormOpen(true);
   };
 
@@ -55,12 +83,18 @@ export const ManageIndustriesView: React.FC = () => {
     e.preventDefault();
     if (!name.trim()) return;
 
+    const parsedStages = stagesText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     if (editingId) {
       await updateIndustry(editingId, {
         name: name.trim(),
         description: description.trim(),
         icon,
         accentHex,
+        pipelineStages: parsedStages.length > 0 ? parsedStages : undefined,
       });
     } else {
       const created = await createIndustry({
@@ -70,6 +104,9 @@ export const ManageIndustriesView: React.FC = () => {
         accentHex,
       });
       if (created) {
+        if (parsedStages.length > 0) {
+          await updateIndustry(created.id, { pipelineStages: parsedStages });
+        }
         setFocusedIndustry(created.id);
       }
     }
@@ -172,6 +209,18 @@ export const ManageIndustriesView: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => {
+                      setDetailsTarget(ind);
+                      setAssignCustomerId('');
+                    }}
+                    aria-label={`View details for ${ind.name}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#D4C4A8] bg-[#FAF8EE] px-2.5 py-1.5 text-xs font-semibold text-[#0D1B2A] transition-colors hover:border-[#415A77]"
+                  >
+                    <Eye className="h-3 w-3 text-[#415A77]" aria-hidden="true" />
+                    Details
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => openEditModal(ind)}
                     aria-label={`Edit ${ind.name}`}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#D4C4A8] bg-[#EDE6D3] px-2.5 py-1.5 text-xs font-semibold text-[#0D1B2A] transition-colors hover:border-[#415A77]"
@@ -235,6 +284,20 @@ export const ManageIndustriesView: React.FC = () => {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief summary of customer accounts and workflows in this sector..."
               className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] placeholder:text-[#415A77] focus:border-[#415A77] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="ind-stages" className="mb-1 block text-xs font-semibold text-[#0D1B2A]">
+              Pipeline Stages (comma-separated)
+            </label>
+            <input
+              id="ind-stages"
+              type="text"
+              value={stagesText}
+              onChange={(e) => setStagesText(e.target.value)}
+              placeholder="Lead Intake, Discovery, Proposal, Negotiation, Closed Won"
+              className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-xs text-[#0D1B2A] placeholder:text-[#415A77] focus:border-[#415A77] focus:outline-none"
             />
           </div>
 
@@ -335,6 +398,111 @@ export const ManageIndustriesView: React.FC = () => {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      {/* Industry Details & Customer Assignment Modal */}
+      <ModalDialog
+        open={Boolean(detailsTarget)}
+        onClose={() => setDetailsTarget(null)}
+        title={detailsTarget?.name ?? 'Industry Details'}
+        subtitle={detailsTarget?.description || 'Pipeline stages, custom fields, and assigned customers'}
+      >
+        {detailsTarget && (
+          <div className="space-y-4 text-xs text-[#1B263B]">
+            <div className="rounded-xl border border-[#D4C4A8] bg-[#EDE6D3]/60 p-3.5">
+              <div className="font-bold text-[#0D1B2A]">Pipeline Stages</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {detailsTarget.pipelineStages.map((stage, idx) => (
+                  <span
+                    key={stage}
+                    className="rounded-full border border-[#D4C4A8] bg-[#FAF8EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1B2A]"
+                  >
+                    {idx + 1}. {stage}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] p-3.5">
+              <div className="font-bold text-[#0D1B2A]">Custom Fields ({detailsTarget.customFields.length})</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {detailsTarget.customFields.length === 0 ? (
+                  <span className="text-[#415A77]">No custom fields configured.</span>
+                ) : (
+                  detailsTarget.customFields.map((cf) => (
+                    <span
+                      key={cf.key}
+                      className="rounded-lg bg-[#EDE6D3] px-2 py-1 text-[11px] font-medium text-[#0D1B2A]"
+                    >
+                      {cf.label} ({cf.type})
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] p-3.5 space-y-2.5">
+              <div className="font-bold text-[#0D1B2A]">
+                Assigned Customers ({customers.filter((c) => c.industry === detailsTarget.id).length})
+              </div>
+              <ul className="space-y-1">
+                {customers
+                  .filter((c) => c.industry === detailsTarget.id)
+                  .map((c) => (
+                    <li key={c.id} className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#0D1B2A]">{c.name}</span>
+                      <span className="text-[#415A77]">{c.primaryContact}</span>
+                    </li>
+                  ))}
+                {customers.filter((c) => c.industry === detailsTarget.id).length === 0 && (
+                  <li className="text-[#415A77]">No customers assigned to this industry yet.</li>
+                )}
+              </ul>
+
+              {customers.some((c) => c.industry !== detailsTarget.id) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#D4C4A8] pt-2.5">
+                  <select
+                    aria-label="Assign existing customer to this industry"
+                    value={assignCustomerId}
+                    onChange={(e) => setAssignCustomerId(e.target.value)}
+                    className="flex-1 rounded-lg border border-[#D4C4A8] bg-[#FAF8EE] px-2.5 py-1.5 text-xs text-[#0D1B2A]"
+                  >
+                    <option value="">Assign existing customer...</option>
+                    {customers
+                      .filter((c) => c.industry !== detailsTarget.id)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({industries[c.industry]?.shortName ?? c.industry})
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!assignCustomerId}
+                    onClick={() => {
+                      if (!assignCustomerId) return;
+                      void updateCustomer(assignCustomerId, { industry: detailsTarget.id });
+                      setAssignCustomerId('');
+                    }}
+                    className="rounded-lg bg-[#415A77] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B263B] disabled:opacity-40"
+                  >
+                    Assign
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end border-t border-[#D4C4A8] pt-3">
+              <button
+                type="button"
+                onClick={() => setDetailsTarget(null)}
+                className="rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B263B]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
       </ModalDialog>
 
       {/* Delete Confirmation Modal */}

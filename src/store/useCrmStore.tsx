@@ -1,7 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Session } from '@supabase/supabase-js';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CommunicationRecord,
+  CrmBackupPayload,
   Customer,
   Deal,
   IndustryConfig,
@@ -9,56 +9,43 @@ import {
   IndustryId,
   IndustryModuleItem,
   Lead,
+  LocalEmployee,
+  ManagedUserRecord,
   NavSection,
   NotificationItem,
   Project,
   TaskItem,
   TaskStatus,
+  TeamMemberSummary,
   UserProfile,
+  UserRole,
+  UserRoleRecord,
   WorkspaceScope,
 } from '../types/crm';
-import { buildDefaultIndustryConfig, createIndustrySlug, INDUSTRIES } from '../data/industries';
-import {
-  SEED_COMMUNICATIONS,
-  SEED_CUSTOMERS,
-  SEED_DEALS,
-  SEED_LEADS,
-  SEED_NOTIFICATIONS,
-  SEED_PROJECTS,
-  SEED_TASKS,
-  SEED_USER_PROFILE,
-} from '../data/seedData';
+import { buildDefaultIndustryConfig, createIndustrySlug } from '../data/industries';
+import { SEED_USER_PROFILE } from '../data/seedData';
 import { getDefaultProbabilityForStage } from '../utils/format';
-import { getSupabaseClient, isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
-  addIndustryModuleItemDb,
-  createCommunicationDb,
-  createCustomerDb,
-  createDealDb,
-  createIndustryDb,
-  createLeadDb,
-  createNotificationDb,
-  createProjectDb,
-  createTaskDb,
-  deleteCustomerDb,
-  deleteIndustryDb,
-  fetchAllCrmData,
-  loadStarterSampleDataDb,
+  canAccessSection,
+  canAssignRoleToTarget,
+  getRolePermissions,
+  normalizeEmail,
+  RolePermissions,
+} from '../utils/permissions';
+import {
+  deleteCrmRecord,
+  deleteCustomerCascadeDb,
+  deleteIndustryCascadeDb,
+  exportCrmBackupDb,
+  generateId,
+  initAndLoadCrmDb,
   markAllNotificationsReadDb,
-  markNotificationReadDb,
-  resetUserCrmDataDb,
-  updateCustomerDb,
-  updateDealDb,
-  updateIndustryDb,
-  updateIndustryModuleItemStatusDb,
-  updateIndustryWorkflowsDb,
-  updateLeadDb,
-  updateProjectDb,
-  updateTaskStatusDb,
-  upsertUserProfileDb,
-} from '../lib/crmDatabase';
-
-const LOCAL_STORAGE_KEY = 'crm_prototype_inr_v1';
+  putCrmRecord,
+  resetCrmDatabaseToSeedDb,
+  restoreCrmBackupDb,
+  saveCrmSettingDb,
+  STORE_NAMES,
+} from '../lib/crmIndexedDb';
 
 interface CrmState {
   customers: Customer[];
@@ -69,6 +56,9 @@ interface CrmState {
   communications: CommunicationRecord[];
   notifications: NotificationItem[];
   industries: Record<IndustryId, IndustryConfig>;
+  employees: LocalEmployee[];
+  userRoles: UserRoleRecord[];
+  activeEmployeeId: string;
   userProfile: UserProfile;
 }
 
@@ -81,131 +71,30 @@ const EMPTY_STATE: CrmState = {
   communications: [],
   notifications: [],
   industries: {},
+  employees: [],
+  userRoles: [],
+  activeEmployeeId: '',
   userProfile: SEED_USER_PROFILE,
 };
 
-const LEGACY_NON_PALETTE_HEX = new Set([
-  '#91A88D',
-  '#E89A7A',
-  '#303A36',
-  '#637C5F',
-  '#C97A5B',
-  '#D6A665',
-  '#6C7A74',
-  '#B59F84',
-  '#20A39E',
-  '#3B6EA5',
-  '#23395B',
-  '#829780',
-  '#C58B70',
-  '#B45309',
-  '#059669',
-  '#2563EB',
-  '#4F46E5',
-  '#EA580C',
-  '#0284C7',
-  '#334155',
-  '#8957E5',
-  '#FF786B',
-  '#FFC857',
-  '#B48CF2',
-  '#FF9F68',
-  '#E06C9F',
-  '#9E7BFF',
-  '#F4A261',
-]);
-
-function normalizeAccentHex(hex: string | undefined, fallback: string): string {
-  if (!hex || LEGACY_NON_PALETTE_HEX.has(hex.toUpperCase())) return fallback;
-  return hex;
-}
-
-function getLocalFallbackState(): CrmState {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<CrmState>;
-      if (parsed.customers && parsed.leads && parsed.deals && parsed.industries) {
-        const normalizedIndustries: Record<string, IndustryConfig> = {};
-        Object.entries(parsed.industries).forEach(([indKey, saved]) => {
-          if (!saved) return;
-          const seedDefault = INDUSTRIES[indKey];
-          if (seedDefault) {
-            normalizedIndustries[indKey] = {
-              ...seedDefault,
-              name: saved.name || seedDefault.name,
-              shortName: saved.shortName || saved.name || seedDefault.shortName,
-              description: saved.description || seedDefault.description,
-              icon: saved.icon || seedDefault.icon,
-              accentHex: normalizeAccentHex(saved.accentHex, seedDefault.accentHex),
-              moduleItems: saved.moduleItems ?? seedDefault.moduleItems,
-              workflows: seedDefault.workflows.map((wf) => {
-                const match = saved.workflows?.find((sw) => sw.id === wf.id);
-                return match ? { ...wf, enabled: match.enabled } : wf;
-              }),
-            };
-          } else {
-            normalizedIndustries[indKey] = {
-              ...buildDefaultIndustryConfig({
-                id: indKey,
-                name: saved.name || indKey,
-                description: saved.description || '',
-                icon: saved.icon || 'briefcase',
-                accentHex: normalizeAccentHex(saved.accentHex, '#415A77'),
-              }),
-              ...saved,
-              id: indKey,
-              icon: saved.icon || 'briefcase',
-              accentHex: normalizeAccentHex(saved.accentHex, '#415A77'),
-            };
-          }
-        });
-
-        const finalIndustries =
-          Object.keys(normalizedIndustries).length > 0
-            ? normalizedIndustries
-            : structuredClone(INDUSTRIES);
-
-        return {
-          customers: parsed.customers,
-          leads: parsed.leads,
-          deals: parsed.deals,
-          projects: parsed.projects ?? SEED_PROJECTS,
-          tasks: parsed.tasks ?? SEED_TASKS,
-          communications: parsed.communications ?? SEED_COMMUNICATIONS,
-          notifications: parsed.notifications ?? SEED_NOTIFICATIONS,
-          industries: finalIndustries,
-          userProfile: parsed.userProfile ?? SEED_USER_PROFILE,
-        };
-      }
-    }
-  } catch {
-    // ignore corrupted localStorage and fall back to starter records
-  }
-
-  return {
-    customers: SEED_CUSTOMERS,
-    leads: SEED_LEADS,
-    deals: SEED_DEALS,
-    projects: SEED_PROJECTS,
-    tasks: SEED_TASKS,
-    communications: SEED_COMMUNICATIONS,
-    notifications: SEED_NOTIFICATIONS,
-    industries: structuredClone(INDUSTRIES),
-    userProfile: SEED_USER_PROFILE,
-  };
-}
-
 interface CrmContextValue extends CrmState {
-  isSupabaseReady: boolean;
-  session: Session | null;
-  authLoading: boolean;
   isLoadingData: boolean;
   isSyncing: boolean;
   dbError: string | null;
   clearDbError: () => void;
   refreshData: () => Promise<void>;
-  signOut: () => Promise<void>;
+
+  permissions: RolePermissions;
+  teamMembers: TeamMemberSummary[];
+  managedUsers: ManagedUserRecord[];
+  switchActiveUser: (employeeId: string) => Promise<void>;
+  assignUserRoleByEmail: (
+    email: string,
+    role: UserRole,
+    name?: string
+  ) => Promise<{ outcome: 'updated' | 'created'; email: string; role: UserRole } | null>;
+  setUserAccountStatus: (userId: string, status: 'Active' | 'Disabled') => Promise<void>;
+  removeLocalEmployee: (employeeId: string) => Promise<void>;
 
   activeSection: NavSection;
   setActiveSection: (section: NavSection) => void;
@@ -220,7 +109,7 @@ interface CrmContextValue extends CrmState {
   toastMessage: string | null;
   showToast: (message: string) => void;
 
-  // Dynamic Industry Management
+  // Industry Management
   createIndustry: (input: {
     name: string;
     description: string;
@@ -229,7 +118,12 @@ interface CrmContextValue extends CrmState {
   }) => Promise<IndustryConfig | null>;
   updateIndustry: (
     id: IndustryId,
-    patch: Partial<Pick<IndustryConfig, 'name' | 'shortName' | 'description' | 'icon' | 'accentHex'>>
+    patch: Partial<
+      Pick<
+        IndustryConfig,
+        'name' | 'shortName' | 'description' | 'icon' | 'accentHex' | 'pipelineStages' | 'customFields'
+      >
+    >
   ) => Promise<void>;
   deleteIndustry: (id: IndustryId) => Promise<void>;
 
@@ -240,6 +134,7 @@ interface CrmContextValue extends CrmState {
 
   addLead: (lead: Omit<Lead, 'id' | 'createdAt'>) => Promise<void>;
   updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
+  deleteLead: (id: string) => Promise<void>;
   convertLead: (leadId: string) => Promise<void>;
 
   addDeal: (deal: Omit<Deal, 'id' | 'updatedAt'>) => Promise<void>;
@@ -250,6 +145,7 @@ interface CrmContextValue extends CrmState {
   updateProject: (id: string, patch: Partial<Project>) => Promise<void>;
 
   addTask: (task: Omit<TaskItem, 'id'>) => Promise<void>;
+  updateTask: (id: string, patch: Partial<TaskItem>) => Promise<void>;
   toggleTaskStatus: (id: string, status?: TaskStatus) => Promise<void>;
 
   addCommunication: (record: Omit<CommunicationRecord, 'id' | 'timestamp'>) => Promise<void>;
@@ -266,31 +162,24 @@ interface CrmContextValue extends CrmState {
 
   updateUserProfile: (patch: Partial<UserProfile>) => void;
   saveUserProfile: () => Promise<void>;
-  loadStarterData: () => Promise<void>;
+
+  // Backup & Restore
+  exportBackupPayload: () => Promise<CrmBackupPayload | null>;
+  restoreFromBackupPayload: (payload: CrmBackupPayload) => Promise<boolean>;
   resetDemoData: () => Promise<void>;
 }
 
 const CrmContext = createContext<CrmContextValue | null>(null);
 
 export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [session, setSession] = useState<Session | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
-  const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
+  const [data, setData] = useState<CrmState>(EMPTY_STATE);
+  const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
-  const [data, setData] = useState<CrmState>(() =>
-    isSupabaseConfigured ? EMPTY_STATE : getLocalFallbackState()
-  );
-  const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
+  const [activeSection, setActiveSectionState] = useState<NavSection>('dashboard');
   const [workspaceScope, setWorkspaceScopeState] = useState<WorkspaceScope>('all');
-  const [focusedIndustry, setFocusedIndustry] = useState<IndustryId>(() => {
-    if (!isSupabaseConfigured) {
-      const local = getLocalFallbackState();
-      return Object.keys(local.industries)[0] ?? 'oil-gas';
-    }
-    return '';
-  });
+  const [focusedIndustry, setFocusedIndustry] = useState<IndustryId>('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -303,115 +192,80 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null);
-    }, 2800);
+    }, 3000);
   }, []);
 
   const clearDbError = useCallback(() => setDbError(null), []);
 
-  // Persist local fallback state when Supabase credentials are not configured
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [data]);
+  const permissions = useMemo(
+    () => getRolePermissions(data.userProfile.role),
+    [data.userProfile.role]
+  );
 
-  const loadWorkspaceData = useCallback(async (activeSession: Session) => {
-    const client = getSupabaseClient();
-    setIsLoadingData(true);
-    setDbError(null);
-    try {
-      const loaded = await fetchAllCrmData(
-        client,
-        activeSession.user.id,
-        activeSession.user.email ?? '',
-        (activeSession.user.user_metadata?.name as string | undefined) ?? undefined
-      );
-      setData(loaded);
+  const setActiveSection = useCallback(
+    (section: NavSection) => {
+      if (!canAccessSection(data.userProfile.role, section)) {
+        setActiveSectionState('dashboard');
+        return;
+      }
+      setActiveSectionState(section);
+    },
+    [data.userProfile.role]
+  );
+
+  useEffect(() => {
+    if (!canAccessSection(data.userProfile.role, activeSection)) {
+      setActiveSectionState('dashboard');
+    }
+  }, [data.userProfile.role, activeSection]);
+
+  const applyLoadedDataset = useCallback(
+    (loaded: Awaited<ReturnType<typeof initAndLoadCrmDb>>) => {
+      setData({
+        industries: loaded.industries,
+        customers: loaded.customers,
+        leads: loaded.leads,
+        deals: loaded.deals,
+        projects: loaded.projects,
+        tasks: loaded.tasks,
+        communications: loaded.activities,
+        notifications: loaded.notifications,
+        employees: loaded.employees,
+        userRoles: loaded.userRoles,
+        activeEmployeeId: loaded.activeEmployeeId,
+        userProfile: loaded.userProfile,
+      });
       setFocusedIndustry((prev) => {
         if (prev && loaded.industries[prev]) return prev;
         return Object.keys(loaded.industries)[0] ?? '';
       });
+      if (loaded.recoveredFromCorruption) {
+        showToast('Recovered from invalid records in local IndexedDB');
+      }
+    },
+    [showToast]
+  );
+
+  const refreshData = useCallback(async () => {
+    setIsLoadingData(true);
+    setDbError(null);
+    try {
+      const loaded = await initAndLoadCrmDb();
+      applyLoadedDataset(loaded);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to load workspace from PostgreSQL.';
-      setDbError(msg);
+      setDbError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to open browser IndexedDB storage.'
+      );
     } finally {
       setIsLoadingData(false);
     }
-  }, []);
+  }, [applyLoadedDataset]);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      return;
-    }
-
-    let mounted = true;
-
-    supabase.auth
-      .getSession()
-      .then(({ data: sessionData, error }) => {
-        if (!mounted) return;
-        if (error) {
-          setDbError(error.message);
-        }
-        const activeSession = sessionData.session ?? null;
-        setSession(activeSession);
-        setAuthLoading(false);
-        if (activeSession) {
-          void loadWorkspaceData(activeSession);
-        }
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setAuthLoading(false);
-        setDbError(err instanceof Error ? err.message : 'Failed to inspect auth session.');
-      });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!mounted) return;
-      setSession(nextSession);
-      if (nextSession) {
-        void loadWorkspaceData(nextSession);
-      } else {
-        setData(EMPTY_STATE);
-        setWorkspaceScopeState('all');
-        setFocusedIndustry('');
-      }
-    });
-
-    return () => {
-      mounted = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [loadWorkspaceData]);
-
-  const refreshData = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setData(getLocalFallbackState());
-      return;
-    }
-    if (!session) return;
-    await loadWorkspaceData(session);
-  }, [session, loadWorkspaceData]);
-
-  const signOut = async () => {
-    if (!supabase) return;
-    setIsSyncing(true);
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      setData(EMPTY_STATE);
-      setActiveSection('dashboard');
-      showToast('Signed out');
-    } catch (err) {
-      setDbError(err instanceof Error ? err.message : 'Sign out failed.');
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+    void refreshData();
+  }, [refreshData]);
 
   const setWorkspaceScope = (scope: WorkspaceScope) => {
     setWorkspaceScopeState(scope);
@@ -420,20 +274,13 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const requireSession = (): { client: ReturnType<typeof getSupabaseClient>; userId: string } => {
-    if (!session) {
-      throw new Error('You must be signed in to modify CRM data.');
-    }
-    return { client: getSupabaseClient(), userId: session.user.id };
-  };
-
   const runDbAction = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
     setIsSyncing(true);
     setDbError(null);
     try {
       return await fn();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Database operation failed.';
+      const msg = err instanceof Error ? err.message : 'IndexedDB operation failed.';
       setDbError(msg);
       return null;
     } finally {
@@ -441,8 +288,213 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // Convenience local role-based visibility (Admin & Manager see all; Employee sees owned/assigned)
+  const visibleCustomers = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.customers;
+    const uid = data.activeEmployeeId;
+    return data.customers.filter((c) => c.userId === uid || c.assignedTo === uid);
+  }, [data.customers, permissions.canViewAllRecords, data.activeEmployeeId]);
+
+  const visibleCustomerIds = useMemo(
+    () => new Set(visibleCustomers.map((c) => c.id)),
+    [visibleCustomers]
+  );
+
+  const visibleLeads = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.leads;
+    const uid = data.activeEmployeeId;
+    return data.leads.filter(
+      (l) =>
+        l.userId === uid ||
+        l.assignedTo === uid ||
+        (l.customerId ? visibleCustomerIds.has(l.customerId) : false)
+    );
+  }, [data.leads, permissions.canViewAllRecords, data.activeEmployeeId, visibleCustomerIds]);
+
+  const visibleDeals = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.deals;
+    const uid = data.activeEmployeeId;
+    return data.deals.filter(
+      (d) => d.userId === uid || d.assignedTo === uid || visibleCustomerIds.has(d.customerId)
+    );
+  }, [data.deals, permissions.canViewAllRecords, data.activeEmployeeId, visibleCustomerIds]);
+
+  const visibleProjects = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.projects;
+    const uid = data.activeEmployeeId;
+    return data.projects.filter(
+      (p) => p.userId === uid || p.assignedTo === uid || visibleCustomerIds.has(p.customerId)
+    );
+  }, [data.projects, permissions.canViewAllRecords, data.activeEmployeeId, visibleCustomerIds]);
+
+  const visibleTasks = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.tasks;
+    const uid = data.activeEmployeeId;
+    return data.tasks.filter((t) => t.userId === uid || t.assignedTo === uid);
+  }, [data.tasks, permissions.canViewAllRecords, data.activeEmployeeId]);
+
+  const visibleCommunications = useMemo(() => {
+    if (permissions.canViewAllRecords) return data.communications;
+    const uid = data.activeEmployeeId;
+    return data.communications.filter(
+      (c) => c.userId === uid || visibleCustomerIds.has(c.customerId)
+    );
+  }, [data.communications, permissions.canViewAllRecords, data.activeEmployeeId, visibleCustomerIds]);
+
+  const teamMembers = useMemo<TeamMemberSummary[]>(
+    () =>
+      data.employees
+        .filter((e) => e.status === 'Active')
+        .map((e) => ({ id: e.id, name: e.name, email: e.email, role: e.role })),
+    [data.employees]
+  );
+
+  const managedUsers = useMemo<ManagedUserRecord[]>(
+    () =>
+      data.employees.map((e) => ({
+        id: e.id,
+        userId: e.id,
+        name: e.name,
+        email: e.email,
+        role: e.role,
+        status: e.status,
+        createdAt: e.createdAt,
+        isCurrentUser: e.id === data.activeEmployeeId,
+        isPendingRegistration: false,
+      })),
+    [data.employees, data.activeEmployeeId]
+  );
+
+  const switchActiveUser: CrmContextValue['switchActiveUser'] = async (employeeId) => {
+    const target = data.employees.find((e) => e.id === employeeId);
+    if (!target) return;
+    if (target.status === 'Disabled') {
+      setDbError('Cannot switch to a disabled user account. Activate it first.');
+      return;
+    }
+    await runDbAction(async () => {
+      await saveCrmSettingDb('activeEmployeeId', target.id);
+      setData((prev) => ({
+        ...prev,
+        activeEmployeeId: target.id,
+        userProfile: {
+          id: target.id,
+          name: target.name,
+          role: target.role,
+          email: target.email,
+          region: target.region,
+          currency: 'INR',
+          emailDigest: target.emailDigest,
+          status: target.status,
+        },
+      }));
+      showToast(`Switched local profile to ${target.name} (${target.role})`);
+    });
+  };
+
+  const assignUserRoleByEmail: CrmContextValue['assignUserRoleByEmail'] = async (
+    email,
+    role,
+    name
+  ) => {
+    const normalized = normalizeEmail(email);
+    const existing = data.employees.find((e) => e.email === normalized);
+    const check = canAssignRoleToTarget({
+      actorRole: data.userProfile.role,
+      actorUserId: data.activeEmployeeId,
+      actorEmail: data.userProfile.email,
+      targetUserId: existing?.id,
+      targetEmail: normalized,
+    });
+    if (!check.allowed) {
+      setDbError(check.reason ?? 'Permission denied.');
+      return null;
+    }
+
+    return runDbAction(async () => {
+      if (existing) {
+        const updated: LocalEmployee = {
+          ...existing,
+          role,
+          name: name?.trim() ? name.trim() : existing.name,
+        };
+        await putCrmRecord(STORE_NAMES.employees, updated);
+        setData((prev) => ({
+          ...prev,
+          employees: prev.employees.map((e) => (e.id === updated.id ? updated : e)),
+        }));
+        showToast(`Updated ${updated.email} to ${role}`);
+        return { outcome: 'updated' as const, email: updated.email, role };
+      }
+
+      const created: LocalEmployee = {
+        id: generateId('emp'),
+        name: name?.trim() || normalized.split('@')[0] || 'CRM User',
+        email: normalized,
+        role,
+        status: 'Active',
+        region: 'India (IST)',
+        emailDigest: true,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      await putCrmRecord(STORE_NAMES.employees, created);
+      setData((prev) => ({
+        ...prev,
+        employees: [...prev.employees, created],
+      }));
+      showToast(`Added local user ${created.email} (${role})`);
+      return { outcome: 'created' as const, email: created.email, role };
+    });
+  };
+
+  const setUserAccountStatus: CrmContextValue['setUserAccountStatus'] = async (userId, status) => {
+    if (!permissions.canManageUsers) {
+      setDbError('Only Admins can update local user status.');
+      return;
+    }
+    if (userId === data.activeEmployeeId) {
+      setDbError('You cannot disable the currently active local user.');
+      return;
+    }
+    const target = data.employees.find((e) => e.id === userId);
+    if (!target) return;
+
+    await runDbAction(async () => {
+      const updated: LocalEmployee = { ...target, status };
+      await putCrmRecord(STORE_NAMES.employees, updated);
+      setData((prev) => ({
+        ...prev,
+        employees: prev.employees.map((e) => (e.id === userId ? updated : e)),
+      }));
+      showToast(`Account ${status === 'Active' ? 'activated' : 'disabled'}`);
+    });
+  };
+
+  const removeLocalEmployee: CrmContextValue['removeLocalEmployee'] = async (employeeId) => {
+    if (!permissions.canManageUsers) {
+      setDbError('Only Admins can remove local users.');
+      return;
+    }
+    if (employeeId === data.activeEmployeeId) {
+      setDbError('You cannot remove the currently active local user.');
+      return;
+    }
+    await runDbAction(async () => {
+      await deleteCrmRecord(STORE_NAMES.employees, employeeId);
+      setData((prev) => ({
+        ...prev,
+        employees: prev.employees.filter((e) => e.id !== employeeId),
+      }));
+      showToast('Local user removed');
+    });
+  };
+
   const createIndustry: CrmContextValue['createIndustry'] = async (input) => {
-    if (!isSupabaseConfigured) {
+    if (!permissions.canManageIndustries) {
+      setDbError('Only Admins can create industries.');
+      return null;
+    }
+    return runDbAction(async () => {
       const existingIds = Object.keys(data.industries);
       const id = createIndustrySlug(input.name, existingIds);
       const created = buildDefaultIndustryConfig({
@@ -452,47 +504,18 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         icon: input.icon,
         accentHex: input.accentHex,
       });
-      setData((prev) => ({
-        ...prev,
-        industries: { ...prev.industries, [id]: created },
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            title: `Industry Added: ${created.name}`,
-            message: 'Workspace created and saved locally.',
-            industry: id,
-            category: 'System',
-            timestamp: 'Just now',
-            read: false,
-            targetSection: 'workspaces',
-          },
-          ...prev.notifications,
-        ],
-      }));
-      showToast(`Created "${created.name}" workspace`);
-      return created;
-    }
-
-    return runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const existingNames = Object.values(data.industries).map((i) => i.name);
-      const slug = createIndustrySlug(input.name, existingNames);
-      const draft = buildDefaultIndustryConfig({
-        id: slug,
-        name: input.name,
-        description: input.description,
-        icon: input.icon,
-        accentHex: input.accentHex,
-      });
-      const created = await createIndustryDb(client, userId, draft, existingNames);
-      const notif = await createNotificationDb(client, userId, {
+      const notif: NotificationItem = {
+        id: generateId('notif'),
         title: `Industry Added: ${created.name}`,
-        message: 'Workspace created and saved in PostgreSQL.',
+        message: 'Workspace saved locally in IndexedDB.',
         industry: created.id,
         category: 'System',
+        timestamp: new Date().toISOString().slice(0, 10),
         read: false,
         targetSection: 'workspaces',
-      });
+      };
+      await putCrmRecord(STORE_NAMES.industries, created);
+      await putCrmRecord(STORE_NAMES.notifications, notif);
       setData((prev) => ({
         ...prev,
         industries: { ...prev.industries, [created.id]: created },
@@ -504,50 +527,44 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateIndustry: CrmContextValue['updateIndustry'] = async (id, patch) => {
+    if (!permissions.canManageIndustries) {
+      setDbError('Only Admins can update industries.');
+      return;
+    }
     const target = data.industries[id];
     if (!target) return;
     const nextName = patch.name !== undefined ? patch.name.trim() : target.name;
     const nextShort =
       patch.shortName ??
       (nextName.length > 22 ? `${nextName.slice(0, 20).trim()}…` : nextName);
-    const fullPatch = {
+    const updated: IndustryConfig = {
+      ...target,
       ...patch,
       name: nextName || target.name,
       shortName: nextShort || target.shortName,
     };
 
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        industries: {
-          ...prev.industries,
-          [id]: { ...prev.industries[id], ...fullPatch },
-        },
-      }));
-      showToast('Industry details updated');
-      return;
-    }
-
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateIndustryDb(client, id, fullPatch);
+      await putCrmRecord(STORE_NAMES.industries, updated);
       setData((prev) => ({
         ...prev,
-        industries: {
-          ...prev.industries,
-          [id]: { ...prev.industries[id], ...fullPatch },
-        },
+        industries: { ...prev.industries, [id]: updated },
       }));
       showToast('Industry details updated');
     });
   };
 
   const deleteIndustry: CrmContextValue['deleteIndustry'] = async (id) => {
+    if (!permissions.canManageIndustries) {
+      setDbError('Only Admins can delete industries.');
+      return;
+    }
     const remainingKeys = Object.keys(data.industries).filter((k) => k !== id);
     if (remainingKeys.length === 0) return;
     const targetName = data.industries[id]?.name ?? 'Industry';
 
-    const applyLocalDelete = () => {
+    await runDbAction(async () => {
+      await deleteIndustryCascadeDb(id);
       setData((prev) => {
         const nextIndustries = { ...prev.industries };
         delete nextIndustries[id];
@@ -566,59 +583,30 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (workspaceScope === id) setWorkspaceScopeState('all');
       if (focusedIndustry === id) setFocusedIndustry(remainingKeys[0]);
       showToast(`Deleted "${targetName}"`);
-    };
-
-    if (!isSupabaseConfigured) {
-      applyLocalDelete();
-      return;
-    }
-
-    await runDbAction(async () => {
-      const { client } = requireSession();
-      await deleteIndustryDb(client, id);
-      applyLocalDelete();
     });
   };
 
   const addCustomer: CrmContextValue['addCustomer'] = async (input) => {
-    if (!isSupabaseConfigured) {
+    return runDbAction(async () => {
       const created: Customer = {
         ...input,
-        id: `cust-${Date.now()}`,
+        id: generateId('cust'),
+        userId: data.activeEmployeeId,
+        assignedTo: input.assignedTo ?? data.activeEmployeeId,
         createdAt: new Date().toISOString().slice(0, 10),
       };
-      setData((prev) => ({
-        ...prev,
-        customers: [created, ...prev.customers],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            title: `New Customer: ${created.name}`,
-            message: `Added to ${prev.industries[created.industry]?.name ?? created.industry} workspace.`,
-            industry: created.industry,
-            category: 'System',
-            timestamp: 'Just now',
-            read: false,
-            targetSection: 'customers',
-          },
-          ...prev.notifications,
-        ],
-      }));
-      showToast(`Added customer "${created.name}"`);
-      return created;
-    }
-
-    return runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createCustomerDb(client, userId, input);
-      const notif = await createNotificationDb(client, userId, {
+      const notif: NotificationItem = {
+        id: generateId('notif'),
         title: `New Customer: ${created.name}`,
-        message: `Added to ${data.industries[created.industry]?.name ?? 'CRM'} workspace.`,
+        message: `Added to ${data.industries[created.industry]?.name ?? created.industry} workspace.`,
         industry: created.industry,
         category: 'System',
+        timestamp: new Date().toISOString().slice(0, 10),
         read: false,
         targetSection: 'customers',
-      });
+      };
+      await putCrmRecord(STORE_NAMES.customers, created);
+      await putCrmRecord(STORE_NAMES.notifications, notif);
       setData((prev) => ({
         ...prev,
         customers: [created, ...prev.customers],
@@ -630,88 +618,95 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCustomer: CrmContextValue['updateCustomer'] = async (id, patch) => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        customers: prev.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-      }));
-      return;
-    }
-
+    const existing = data.customers.find((c) => c.id === id);
+    if (!existing) return;
+    const updated: Customer = { ...existing, ...patch };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateCustomerDb(client, id, patch);
+      await putCrmRecord(STORE_NAMES.customers, updated);
       setData((prev) => ({
         ...prev,
-        customers: prev.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        customers: prev.customers.map((c) => (c.id === id ? updated : c)),
       }));
       showToast('Customer updated');
     });
   };
 
   const deleteCustomer: CrmContextValue['deleteCustomer'] = async (id) => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        customers: prev.customers.filter((c) => c.id !== id),
-      }));
-      showToast('Customer deleted');
+    if (!permissions.canDeleteRecords) {
+      setDbError('Permission denied: only Admins can delete customer records.');
       return;
     }
-
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await deleteCustomerDb(client, id);
+      await deleteCustomerCascadeDb(id);
       setData((prev) => ({
         ...prev,
         customers: prev.customers.filter((c) => c.id !== id),
+        leads: prev.leads.map((l) =>
+          l.customerId === id || l.convertedCustomerId === id
+            ? {
+                ...l,
+                customerId: l.customerId === id ? undefined : l.customerId,
+                customerName: l.customerId === id ? undefined : l.customerName,
+                convertedCustomerId: l.convertedCustomerId === id ? undefined : l.convertedCustomerId,
+              }
+            : l
+        ),
       }));
       showToast('Customer deleted');
     });
   };
 
   const addLead: CrmContextValue['addLead'] = async (input) => {
-    if (!isSupabaseConfigured) {
+    await runDbAction(async () => {
       const created: Lead = {
         ...input,
-        id: `lead-${Date.now()}`,
+        id: generateId('lead'),
+        userId: data.activeEmployeeId,
+        assignedTo: input.assignedTo ?? data.activeEmployeeId,
         createdAt: new Date().toISOString().slice(0, 10),
       };
-      setData((prev) => ({ ...prev, leads: [created, ...prev.leads] }));
-      showToast(`Added lead "${created.company}"`);
-      return;
-    }
-
-    await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createLeadDb(client, userId, input);
+      await putCrmRecord(STORE_NAMES.leads, created);
       setData((prev) => ({ ...prev, leads: [created, ...prev.leads] }));
       showToast(`Added lead "${created.company}"`);
     });
   };
 
   const updateLead: CrmContextValue['updateLead'] = async (id, patch) => {
-    if (!isSupabaseConfigured) {
+    const existing = data.leads.find((l) => l.id === id);
+    if (!existing) return;
+    const updated: Lead = { ...existing, ...patch };
+    await runDbAction(async () => {
+      await putCrmRecord(STORE_NAMES.leads, updated);
       setData((prev) => ({
         ...prev,
-        leads: prev.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        leads: prev.leads.map((l) => (l.id === id ? updated : l)),
       }));
+      showToast('Lead updated');
+    });
+  };
+
+  const deleteLead: CrmContextValue['deleteLead'] = async (id) => {
+    if (!permissions.canDeleteRecords) {
+      setDbError('Permission denied: only Admins can delete lead records.');
       return;
     }
-
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateLeadDb(client, id, patch);
+      await deleteCrmRecord(STORE_NAMES.leads, id);
       setData((prev) => ({
         ...prev,
-        leads: prev.leads.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        leads: prev.leads.filter((l) => l.id !== id),
       }));
+      showToast('Lead deleted');
     });
   };
 
   const convertLead: CrmContextValue['convertLead'] = async (leadId) => {
     const lead = data.leads.find((l) => l.id === leadId);
     if (!lead || lead.status === 'Converted') return;
+
+    const existingLinkedCustomer = lead.customerId
+      ? data.customers.find((c) => c.id === lead.customerId)
+      : undefined;
 
     const tier =
       lead.estimatedValue >= 500000
@@ -722,80 +717,33 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const stages = data.industries[lead.industry]?.pipelineStages ?? ['Discovery', 'Proposal'];
     const firstStage = stages[1] ?? stages[0];
 
-    if (!isSupabaseConfigured) {
-      const newCustId = `cust-${Date.now()}`;
-      const newCustomer: Customer = {
-        id: newCustId,
-        name: lead.company,
-        industry: lead.industry,
-        tier,
-        status: 'Onboarding',
-        primaryContact: lead.contactName,
-        email: lead.email,
-        phone: lead.phone,
-        location: 'India',
-        annualValue: lead.estimatedValue,
-        owner: lead.owner,
-        createdAt: new Date().toISOString().slice(0, 10),
-        customFields: lead.customFields,
-      };
-      const newDeal: Deal = {
-        id: `deal-${Date.now()}`,
-        title: `${lead.company} Implementation`,
-        customerId: newCustId,
-        customerName: lead.company,
-        industry: lead.industry,
-        stage: firstStage,
-        value: lead.estimatedValue,
-        probability: getDefaultProbabilityForStage(lead.industry, firstStage, data.industries),
-        closeDate: '2027-01-30',
-        owner: lead.owner,
-        nextStep: 'Schedule kickoff discussion',
-        updatedAt: 'Just now',
-      };
-      setData((prev) => ({
-        ...prev,
-        leads: prev.leads.map((l) => (l.id === leadId ? { ...l, status: 'Converted' } : l)),
-        customers: [newCustomer, ...prev.customers],
-        deals: [newDeal, ...prev.deals],
-        notifications: [
-          {
-            id: `notif-${Date.now()}`,
-            title: `Lead Converted: ${lead.company}`,
-            message: `Customer record and ${firstStage} deal created (₹${lead.estimatedValue.toLocaleString('en-IN')}).`,
-            industry: lead.industry,
-            category: 'Deal',
-            timestamp: 'Just now',
-            read: false,
-            targetSection: 'pipeline',
-          },
-          ...prev.notifications,
-        ],
-      }));
-      showToast('Lead converted to Customer & Deal');
-      return;
-    }
-
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const createdCustomer = await createCustomerDb(client, userId, {
-        name: lead.company,
-        industry: lead.industry,
-        tier,
-        status: 'Onboarding',
-        primaryContact: lead.contactName,
-        email: lead.email,
-        phone: lead.phone,
-        location: 'India',
-        annualValue: lead.estimatedValue,
-        owner: lead.owner,
-        customFields: lead.customFields,
-      });
+      const targetCustomer: Customer =
+        existingLinkedCustomer ?? {
+          id: generateId('cust'),
+          userId: data.activeEmployeeId,
+          assignedTo: lead.assignedTo ?? data.activeEmployeeId,
+          name: lead.company,
+          industry: lead.industry,
+          tier,
+          status: 'Onboarding',
+          primaryContact: lead.contactName,
+          email: lead.email,
+          phone: lead.phone,
+          location: 'India',
+          annualValue: lead.estimatedValue,
+          owner: lead.owner,
+          createdAt: new Date().toISOString().slice(0, 10),
+          customFields: lead.customFields,
+        };
 
-      const createdDeal = await createDealDb(client, userId, {
+      const newDeal: Deal = {
+        id: generateId('deal'),
+        userId: data.activeEmployeeId,
+        assignedTo: lead.assignedTo ?? data.activeEmployeeId,
         title: `${lead.company} Implementation`,
-        customerId: createdCustomer.id,
-        customerName: lead.company,
+        customerId: targetCustomer.id,
+        customerName: targetCustomer.name,
         industry: lead.industry,
         stage: firstStage,
         value: lead.estimatedValue,
@@ -803,23 +751,40 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         closeDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
         owner: lead.owner,
         nextStep: 'Schedule kickoff discussion',
-      });
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
 
-      await updateLeadDb(client, leadId, { status: 'Converted' });
-      const notif = await createNotificationDb(client, userId, {
+      const updatedLead: Lead = {
+        ...lead,
+        status: 'Converted',
+        customerId: targetCustomer.id,
+        customerName: targetCustomer.name,
+        convertedCustomerId: targetCustomer.id,
+      };
+
+      const notif: NotificationItem = {
+        id: generateId('notif'),
         title: `Lead Converted: ${lead.company}`,
-        message: `Customer record and ${firstStage} deal created (₹${lead.estimatedValue.toLocaleString('en-IN')}).`,
+        message: `${existingLinkedCustomer ? 'Linked customer' : 'Customer record'} and ${firstStage} deal created (₹${lead.estimatedValue.toLocaleString('en-IN')}).`,
         industry: lead.industry,
         category: 'Deal',
+        timestamp: new Date().toISOString().slice(0, 10),
         read: false,
         targetSection: 'pipeline',
-      });
+      };
+
+      if (!existingLinkedCustomer) {
+        await putCrmRecord(STORE_NAMES.customers, targetCustomer);
+      }
+      await putCrmRecord(STORE_NAMES.deals, newDeal);
+      await putCrmRecord(STORE_NAMES.leads, updatedLead);
+      await putCrmRecord(STORE_NAMES.notifications, notif);
 
       setData((prev) => ({
         ...prev,
-        leads: prev.leads.map((l) => (l.id === leadId ? { ...l, status: 'Converted' } : l)),
-        customers: [createdCustomer, ...prev.customers],
-        deals: [createdDeal, ...prev.deals],
+        leads: prev.leads.map((l) => (l.id === leadId ? updatedLead : l)),
+        customers: existingLinkedCustomer ? prev.customers : [targetCustomer, ...prev.customers],
+        deals: [newDeal, ...prev.deals],
         notifications: [notif, ...prev.notifications],
       }));
       showToast('Lead converted to Customer & Deal');
@@ -827,42 +792,33 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addDeal: CrmContextValue['addDeal'] = async (input) => {
-    if (!isSupabaseConfigured) {
+    await runDbAction(async () => {
       const created: Deal = {
         ...input,
-        id: `deal-${Date.now()}`,
-        updatedAt: 'Just now',
+        id: generateId('deal'),
+        userId: data.activeEmployeeId,
+        assignedTo: input.assignedTo ?? data.activeEmployeeId,
+        updatedAt: new Date().toISOString().slice(0, 10),
       };
-      setData((prev) => ({ ...prev, deals: [created, ...prev.deals] }));
-      showToast(`Created deal "${created.title}"`);
-      return;
-    }
-
-    await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createDealDb(client, userId, input);
+      await putCrmRecord(STORE_NAMES.deals, created);
       setData((prev) => ({ ...prev, deals: [created, ...prev.deals] }));
       showToast(`Created deal "${created.title}"`);
     });
   };
 
   const updateDeal: CrmContextValue['updateDeal'] = async (id, patch) => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        deals: prev.deals.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: 'Just now' } : d)),
-      }));
-      return;
-    }
-
+    const existing = data.deals.find((d) => d.id === id);
+    if (!existing) return;
+    const updated: Deal = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateDealDb(client, id, patch);
+      await putCrmRecord(STORE_NAMES.deals, updated);
       setData((prev) => ({
         ...prev,
-        deals: prev.deals.map((d) =>
-          d.id === id ? { ...d, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : d
-        ),
+        deals: prev.deals.map((d) => (d.id === id ? updated : d)),
       }));
     });
   };
@@ -871,84 +827,61 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const deal = data.deals.find((d) => d.id === dealId);
     if (!deal) return;
     const nextProb = getDefaultProbabilityForStage(deal.industry, newStage, data.industries);
-
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        deals: prev.deals.map((d) =>
-          d.id === dealId ? { ...d, stage: newStage, probability: nextProb, updatedAt: 'Just now' } : d
-        ),
-      }));
-      return;
-    }
-
-    await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateDealDb(client, dealId, { stage: newStage, probability: nextProb });
-      setData((prev) => ({
-        ...prev,
-        deals: prev.deals.map((d) =>
-          d.id === dealId
-            ? {
-                ...d,
-                stage: newStage,
-                probability: nextProb,
-                updatedAt: new Date().toISOString().slice(0, 10),
-              }
-            : d
-        ),
-      }));
-    });
+    await updateDeal(dealId, { stage: newStage, probability: nextProb });
   };
 
   const addProject: CrmContextValue['addProject'] = async (input) => {
-    if (!isSupabaseConfigured) {
-      const created: Project = { ...input, id: `proj-${Date.now()}` };
-      setData((prev) => ({ ...prev, projects: [created, ...prev.projects] }));
-      showToast(`Created project "${created.name}"`);
-      return;
-    }
-
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createProjectDb(client, userId, input);
+      const created: Project = {
+        ...input,
+        id: generateId('proj'),
+        userId: data.activeEmployeeId,
+        assignedTo: input.assignedTo ?? data.activeEmployeeId,
+      };
+      await putCrmRecord(STORE_NAMES.projects, created);
       setData((prev) => ({ ...prev, projects: [created, ...prev.projects] }));
       showToast(`Created project "${created.name}"`);
     });
   };
 
   const updateProject: CrmContextValue['updateProject'] = async (id, patch) => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        projects: prev.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-      }));
-      return;
-    }
-
+    const existing = data.projects.find((p) => p.id === id);
+    if (!existing) return;
+    const updated: Project = { ...existing, ...patch };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateProjectDb(client, id, patch);
+      await putCrmRecord(STORE_NAMES.projects, updated);
       setData((prev) => ({
         ...prev,
-        projects: prev.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        projects: prev.projects.map((p) => (p.id === id ? updated : p)),
       }));
     });
   };
 
   const addTask: CrmContextValue['addTask'] = async (input) => {
-    if (!isSupabaseConfigured) {
-      const created: TaskItem = { ...input, id: `task-${Date.now()}` };
-      setData((prev) => ({ ...prev, tasks: [created, ...prev.tasks] }));
-      showToast(`Added task "${created.title}"`);
-      return;
-    }
-
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createTaskDb(client, userId, input);
+      const created: TaskItem = {
+        ...input,
+        id: generateId('task'),
+        userId: data.activeEmployeeId,
+        assignedTo: input.assignedTo ?? data.activeEmployeeId,
+      };
+      await putCrmRecord(STORE_NAMES.tasks, created);
       setData((prev) => ({ ...prev, tasks: [created, ...prev.tasks] }));
       showToast(`Added task "${created.title}"`);
+    });
+  };
+
+  const updateTask: CrmContextValue['updateTask'] = async (id, patch) => {
+    const existing = data.tasks.find((t) => t.id === id);
+    if (!existing) return;
+    const updated: TaskItem = { ...existing, ...patch };
+    await runDbAction(async () => {
+      await putCrmRecord(STORE_NAMES.tasks, updated);
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === id ? updated : t)),
+      }));
+      showToast('Task updated');
     });
   };
 
@@ -956,78 +889,47 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const target = data.tasks.find((t) => t.id === id);
     if (!target) return;
     const nextStatus: TaskStatus = explicit ?? (target.status === 'Done' ? 'Todo' : 'Done');
-
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)),
-      }));
-      return;
-    }
-
+    const updated: TaskItem = { ...target, status: nextStatus };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateTaskStatusDb(client, id, nextStatus);
+      await putCrmRecord(STORE_NAMES.tasks, updated);
       setData((prev) => ({
         ...prev,
-        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, status: nextStatus } : t)),
+        tasks: prev.tasks.map((t) => (t.id === id ? updated : t)),
       }));
     });
   };
 
   const addCommunication: CrmContextValue['addCommunication'] = async (input) => {
-    if (!isSupabaseConfigured) {
+    await runDbAction(async () => {
       const now = new Date();
       const created: CommunicationRecord = {
         ...input,
-        id: `comm-${Date.now()}`,
+        id: generateId('act'),
+        userId: data.activeEmployeeId,
         timestamp: `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`,
       };
-      setData((prev) => ({ ...prev, communications: [created, ...prev.communications] }));
-      showToast('Activity logged');
-      return;
-    }
-
-    await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await createCommunicationDb(client, userId, input);
+      await putCrmRecord(STORE_NAMES.activities, created);
       setData((prev) => ({ ...prev, communications: [created, ...prev.communications] }));
       showToast('Activity logged');
     });
   };
 
   const markNotificationRead: CrmContextValue['markNotificationRead'] = async (id) => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        notifications: prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
-      }));
-      return;
-    }
-
+    const target = data.notifications.find((n) => n.id === id);
+    if (!target) return;
+    const updated: NotificationItem = { ...target, read: true };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await markNotificationReadDb(client, id);
+      await putCrmRecord(STORE_NAMES.notifications, updated);
       setData((prev) => ({
         ...prev,
-        notifications: prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+        notifications: prev.notifications.map((n) => (n.id === id ? updated : n)),
       }));
     });
   };
 
   const markAllNotificationsRead: CrmContextValue['markAllNotificationsRead'] = async () => {
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        notifications: prev.notifications.map((n) => ({ ...n, read: true })),
-      }));
-      showToast('All notifications marked read');
-      return;
-    }
-
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      await markAllNotificationsReadDb(client, userId);
+      await markAllNotificationsReadDb();
       setData((prev) => ({
         ...prev,
         notifications: prev.notifications.map((n) => ({ ...n, read: true })),
@@ -1042,30 +944,17 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     const target = data.industries[industryId];
     if (!target) return;
-    const nextWorkflows = target.workflows.map((w) =>
-      w.id === workflowId ? { ...w, enabled: !w.enabled } : w
-    );
-
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        industries: {
-          ...prev.industries,
-          [industryId]: { ...prev.industries[industryId], workflows: nextWorkflows },
-        },
-      }));
-      return;
-    }
-
+    const updated: IndustryConfig = {
+      ...target,
+      workflows: target.workflows.map((w) =>
+        w.id === workflowId ? { ...w, enabled: !w.enabled } : w
+      ),
+    };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateIndustryWorkflowsDb(client, industryId, nextWorkflows);
+      await putCrmRecord(STORE_NAMES.industries, updated);
       setData((prev) => ({
         ...prev,
-        industries: {
-          ...prev.industries,
-          [industryId]: { ...prev.industries[industryId], workflows: nextWorkflows },
-        },
+        industries: { ...prev.industries, [industryId]: updated },
       }));
     });
   };
@@ -1074,47 +963,23 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     industryId,
     item
   ) => {
-    if (!isSupabaseConfigured) {
-      const created: IndustryModuleItem = {
-        ...item,
-        id: `${industryId}-${Date.now()}`,
-        updatedAt: 'Just now',
-      };
-      setData((prev) => {
-        const target = prev.industries[industryId];
-        if (!target) return prev;
-        return {
-          ...prev,
-          industries: {
-            ...prev.industries,
-            [industryId]: {
-              ...target,
-              moduleItems: [created, ...target.moduleItems],
-            },
-          },
-        };
-      });
-      showToast('Record added');
-      return;
-    }
-
+    const target = data.industries[industryId];
+    if (!target) return;
+    const created: IndustryModuleItem = {
+      ...item,
+      id: generateId('mod'),
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    const updated: IndustryConfig = {
+      ...target,
+      moduleItems: [created, ...target.moduleItems],
+    };
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      const created = await addIndustryModuleItemDb(client, userId, industryId, item);
-      setData((prev) => {
-        const target = prev.industries[industryId];
-        if (!target) return prev;
-        return {
-          ...prev,
-          industries: {
-            ...prev.industries,
-            [industryId]: {
-              ...target,
-              moduleItems: [created, ...target.moduleItems],
-            },
-          },
-        };
-      });
+      await putCrmRecord(STORE_NAMES.industries, updated);
+      setData((prev) => ({
+        ...prev,
+        industries: { ...prev.industries, [industryId]: updated },
+      }));
       showToast('Record added');
     });
   };
@@ -1128,114 +993,87 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const item = target?.moduleItems.find((m) => m.id === itemId);
     if (!target || !item) return;
     const nextStatus = order[(order.indexOf(item.status) + 1) % order.length];
-
-    if (!isSupabaseConfigured) {
-      setData((prev) => ({
-        ...prev,
-        industries: {
-          ...prev.industries,
-          [industryId]: {
-            ...prev.industries[industryId],
-            moduleItems: prev.industries[industryId].moduleItems.map((m) =>
-              m.id === itemId ? { ...m, status: nextStatus, updatedAt: 'Just now' } : m
-            ),
-          },
-        },
-      }));
-      return;
-    }
-
+    const updated: IndustryConfig = {
+      ...target,
+      moduleItems: target.moduleItems.map((m) =>
+        m.id === itemId
+          ? { ...m, status: nextStatus, updatedAt: new Date().toISOString().slice(0, 10) }
+          : m
+      ),
+    };
     await runDbAction(async () => {
-      const { client } = requireSession();
-      await updateIndustryModuleItemStatusDb(client, itemId, nextStatus);
+      await putCrmRecord(STORE_NAMES.industries, updated);
       setData((prev) => ({
         ...prev,
-        industries: {
-          ...prev.industries,
-          [industryId]: {
-            ...prev.industries[industryId],
-            moduleItems: prev.industries[industryId].moduleItems.map((m) =>
-              m.id === itemId ? { ...m, status: nextStatus, updatedAt: 'Just now' } : m
-            ),
-          },
-        },
+        industries: { ...prev.industries, [industryId]: updated },
       }));
     });
   };
 
   const updateUserProfile = (patch: Partial<UserProfile>) => {
+    const {
+      role: _ignoredRole,
+      email: _ignoredEmail,
+      status: _ignoredStatus,
+      id: _ignoredId,
+      ...safePatch
+    } = patch;
     setData((prev) => ({
       ...prev,
-      userProfile: { ...prev.userProfile, ...patch },
+      userProfile: { ...prev.userProfile, ...safePatch },
     }));
   };
 
   const saveUserProfile = async () => {
-    if (!isSupabaseConfigured) {
-      showToast('Profile saved locally');
-      return;
-    }
+    const active = data.employees.find((e) => e.id === data.activeEmployeeId);
+    if (!active) return;
+    const updatedEmployee: LocalEmployee = {
+      ...active,
+      name: data.userProfile.name.trim() || active.name,
+      region: data.userProfile.region.trim() || 'India (IST)',
+      emailDigest: data.userProfile.emailDigest,
+    };
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      await upsertUserProfileDb(client, userId, data.userProfile);
-      showToast('Profile saved to database');
+      await putCrmRecord(STORE_NAMES.employees, updatedEmployee);
+      setData((prev) => ({
+        ...prev,
+        employees: prev.employees.map((e) =>
+          e.id === updatedEmployee.id ? updatedEmployee : e
+        ),
+      }));
+      showToast('Profile saved to IndexedDB');
     });
   };
 
-  const loadStarterData = async () => {
-    if (!isSupabaseConfigured) {
-      await resetDemoData();
-      return;
-    }
-    await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      await loadStarterSampleDataDb(client, userId);
-      const loaded = await fetchAllCrmData(
-        client,
-        userId,
-        session?.user.email ?? '',
-        data.userProfile.name
-      );
-      setData(loaded);
-      setFocusedIndustry(Object.keys(loaded.industries)[0] ?? '');
-      showToast('Starter CRM records inserted');
+  const exportBackupPayload: CrmContextValue['exportBackupPayload'] = async () => {
+    return runDbAction(async () => {
+      const payload = await exportCrmBackupDb();
+      showToast('Backup JSON prepared');
+      return payload;
     });
+  };
+
+  const restoreFromBackupPayload: CrmContextValue['restoreFromBackupPayload'] = async (payload) => {
+    const result = await runDbAction(async () => {
+      const loaded = await restoreCrmBackupDb(payload);
+      applyLoadedDataset(loaded);
+      setWorkspaceScopeState('all');
+      showToast('Backup restored into IndexedDB');
+      return true;
+    });
+    return Boolean(result);
   };
 
   const resetDemoData = async () => {
-    if (!isSupabaseConfigured) {
-      const fresh: CrmState = {
-        customers: SEED_CUSTOMERS,
-        leads: SEED_LEADS,
-        deals: SEED_DEALS,
-        projects: SEED_PROJECTS,
-        tasks: SEED_TASKS,
-        communications: SEED_COMMUNICATIONS,
-        notifications: SEED_NOTIFICATIONS,
-        industries: structuredClone(INDUSTRIES),
-        userProfile: SEED_USER_PROFILE,
-      };
-      setData(fresh);
-      setWorkspaceScopeState('all');
-      setFocusedIndustry(Object.keys(fresh.industries)[0] ?? 'oil-gas');
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(fresh));
-      showToast('Sample data restored');
+    if (!permissions.isAdmin) {
+      setDbError('Only Admins can reset CRM data.');
       return;
     }
-
     await runDbAction(async () => {
-      const { client, userId } = requireSession();
-      await resetUserCrmDataDb(client, userId);
-      const loaded = await fetchAllCrmData(
-        client,
-        userId,
-        session?.user.email ?? '',
-        data.userProfile.name
-      );
-      setData(loaded);
+      const loaded = await resetCrmDatabaseToSeedDb();
+      applyLoadedDataset(loaded);
       setWorkspaceScopeState('all');
-      setFocusedIndustry(Object.keys(loaded.industries)[0] ?? '');
-      showToast('Sample data reset in PostgreSQL');
+      showToast('Sample data restored in IndexedDB');
     });
   };
 
@@ -1243,15 +1081,24 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <CrmContext.Provider
       value={{
         ...data,
-        isSupabaseReady: isSupabaseConfigured,
-        session,
-        authLoading,
+        customers: visibleCustomers,
+        leads: visibleLeads,
+        deals: visibleDeals,
+        projects: visibleProjects,
+        tasks: visibleTasks,
+        communications: visibleCommunications,
         isLoadingData,
         isSyncing,
         dbError,
         clearDbError,
         refreshData,
-        signOut,
+        permissions,
+        teamMembers,
+        managedUsers,
+        switchActiveUser,
+        assignUserRoleByEmail,
+        setUserAccountStatus,
+        removeLocalEmployee,
         activeSection,
         setActiveSection,
         workspaceScope,
@@ -1272,6 +1119,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteCustomer,
         addLead,
         updateLead,
+        deleteLead,
         convertLead,
         addDeal,
         updateDeal,
@@ -1279,6 +1127,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addProject,
         updateProject,
         addTask,
+        updateTask,
         toggleTaskStatus,
         addCommunication,
         markNotificationRead,
@@ -1288,7 +1137,8 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         cycleModuleItemStatus,
         updateUserProfile,
         saveUserProfile,
-        loadStarterData,
+        exportBackupPayload,
+        restoreFromBackupPayload,
         resetDemoData,
       }}
     >

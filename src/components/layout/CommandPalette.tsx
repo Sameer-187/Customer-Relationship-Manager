@@ -13,6 +13,7 @@ export const CommandPalette: React.FC = () => {
     leads,
     deals,
     projects,
+    permissions,
     setActiveSection,
     setWorkspaceScope,
     setFocusedIndustry,
@@ -24,11 +25,13 @@ export const CommandPalette: React.FC = () => {
     const q = query.trim().toLowerCase();
     const industryList = Object.values(industries);
 
-    const matchedWorkspaces = industryList
-      .filter(
-        (i) => !q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)
-      )
-      .slice(0, 4);
+    const matchedWorkspaces = permissions.canViewWorkspaces
+      ? industryList
+          .filter(
+            (i) => !q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+      : [];
 
     const matchedCustomers = customers
       .filter(
@@ -75,7 +78,7 @@ export const CommandPalette: React.FC = () => {
       matchedLeads,
       matchedProjects,
     };
-  }, [query, industries, customers, deals, leads, projects]);
+  }, [query, industries, customers, deals, leads, projects, permissions.canViewWorkspaces]);
 
   const closeAndGo = (fn: () => void) => {
     fn();

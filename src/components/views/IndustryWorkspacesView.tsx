@@ -19,6 +19,7 @@ export const IndustryWorkspacesView: React.FC = () => {
     deals,
     projects,
     tasks,
+    permissions,
     toggleIndustryWorkflow,
     addIndustryModuleItem,
     cycleModuleItemStatus,
@@ -127,14 +128,16 @@ export const IndustryWorkspacesView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSection('manage-industries')}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-[#D4C4A8] bg-[#EDE6D3] px-3.5 py-2 text-xs font-semibold text-[#0D1B2A] transition-all hover:border-[#415A77] sm:self-auto"
-        >
-          <Settings2 className="h-3.5 w-3.5 text-[#415A77]" aria-hidden="true" />
-          Manage Industries
-        </button>
+        {permissions.canManageIndustries && (
+          <button
+            type="button"
+            onClick={() => setActiveSection('manage-industries')}
+            className="inline-flex items-center gap-1.5 self-start rounded-xl border border-[#D4C4A8] bg-[#EDE6D3] px-3.5 py-2 text-xs font-semibold text-[#0D1B2A] transition-all hover:border-[#415A77] sm:self-auto"
+          >
+            <Settings2 className="h-3.5 w-3.5 text-[#415A77]" aria-hidden="true" />
+            Manage Industries
+          </button>
+        )}
       </div>
 
       {/* Single-Row Dynamic Industry Tabs */}

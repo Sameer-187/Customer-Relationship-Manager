@@ -23,6 +23,9 @@ export const PipelineView: React.FC = () => {
     addDeal,
     moveDealStage,
     userProfile,
+    permissions,
+    teamMembers,
+    activeEmployeeId,
   } = useCrmStore();
 
   const industryList = Object.values(industries);
@@ -38,6 +41,7 @@ export const PipelineView: React.FC = () => {
   const [formValue, setFormValue] = useState('350000');
   const [formCloseDate, setFormCloseDate] = useState('2027-01-31');
   const [formNextStep, setFormNextStep] = useState('');
+  const [formAssignedTo, setFormAssignedTo] = useState(activeEmployeeId || userProfile.id || '');
 
   const scopedDeals = useMemo(() => {
     return workspaceScope === 'all'
@@ -85,9 +89,11 @@ export const PipelineView: React.FC = () => {
     e.preventDefault();
     if (!formTitle.trim()) return;
     const customer = customers.find((c) => c.id === formCustomerId) ?? customers[0];
+    const assignedMember = teamMembers.find((m) => m.id === formAssignedTo);
     const industry = customer ? customer.industry : formIndustry;
     const firstStage = industries[industry]?.pipelineStages[0] ?? 'Lead Intake';
     await addDeal({
+      assignedTo: (permissions.canReassignRecords && formAssignedTo) ? formAssignedTo : (activeEmployeeId || null),
       title: formTitle.trim(),
       customerId: customer?.id ?? 'cust-custom',
       customerName: customer?.name ?? 'Customer',
@@ -96,7 +102,7 @@ export const PipelineView: React.FC = () => {
       value: Number(formValue) || 0,
       probability: getDefaultProbabilityForStage(industry, firstStage, industries),
       closeDate: formCloseDate,
-      owner: userProfile.name,
+      owner: assignedMember?.name ?? userProfile.name,
       nextStep: formNextStep.trim() || 'Initial discussion',
     });
     setFormTitle('');
@@ -420,7 +426,7 @@ export const PipelineView: React.FC = () => {
                 className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className={permissions.canReassignRecords && teamMembers.length > 0 ? '' : 'sm:col-span-2'}>
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Next Step</label>
               <input
                 type="text"
@@ -430,6 +436,24 @@ export const PipelineView: React.FC = () => {
                 className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A] placeholder:text-[#415A77]"
               />
             </div>
+            {permissions.canReassignRecords && teamMembers.length > 0 && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">
+                  Assigned Owner
+                </label>
+                <select
+                  value={formAssignedTo}
+                  onChange={(e) => setFormAssignedTo(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                >
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[#D4C4A8] pt-4">

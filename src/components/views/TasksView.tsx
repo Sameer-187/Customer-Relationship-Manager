@@ -15,8 +15,12 @@ export const TasksView: React.FC = () => {
     workspaceScope,
     setWorkspaceScope,
     addTask,
+    updateTask,
     toggleTaskStatus,
     userProfile,
+    permissions,
+    teamMembers,
+    activeEmployeeId,
   } = useCrmStore();
 
   const industryList = Object.values(industries);
@@ -25,6 +29,7 @@ export const TasksView: React.FC = () => {
 
   const [newTitle, setNewTitle] = useState('');
   const [newAssignee, setNewAssignee] = useState(userProfile.name);
+  const [newAssignedTo, setNewAssignedTo] = useState(activeEmployeeId || userProfile.id || '');
   const [newProject, setNewProject] = useState(projects[0]?.name ?? 'General Workspace');
   const [newIndustry, setNewIndustry] = useState<IndustryId>(
     workspaceScope === 'all' ? (industryList[0]?.id ?? 'general') : workspaceScope
@@ -46,14 +51,16 @@ export const TasksView: React.FC = () => {
     e.preventDefault();
     if (!newTitle.trim()) return;
     const matchedProj = projects.find((p) => p.name === newProject);
+    const assignedMember = teamMembers.find((m) => m.id === newAssignedTo);
     await addTask({
+      assignedTo: (permissions.canReassignRecords && newAssignedTo) ? newAssignedTo : (activeEmployeeId || null),
       title: newTitle.trim(),
       industry: matchedProj?.industry ?? (workspaceScope === 'all' ? newIndustry : workspaceScope),
       relatedProject: newProject.trim() || 'General Workspace',
       priority: newPriority,
       status: 'Todo',
       dueDate: newDue,
-      assignee: newAssignee.trim() || userProfile.name,
+      assignee: assignedMember?.name ?? (newAssignee.trim() || userProfile.name),
     });
     setNewTitle('');
     setCreateOpen(false);
@@ -91,7 +98,28 @@ export const TasksView: React.FC = () => {
         label: 'Assignee',
         sortable: true,
         sortValue: (r) => r.assignee,
-        render: (r) => <span className="text-xs text-[#1B263B]">{r.assignee}</span>,
+        render: (r) =>
+          permissions.canReassignRecords && teamMembers.length > 0 ? (
+            <select
+              aria-label={`Assignee for ${r.title}`}
+              value={r.assignedTo ?? r.userId ?? ''}
+              onChange={(e) => {
+                const member = teamMembers.find((m) => m.id === e.target.value);
+                if (member) {
+                  void updateTask(r.id, { assignedTo: member.id, assignee: member.name });
+                }
+              }}
+              className="rounded-lg border border-[#D4C4A8] bg-[#F4F1DE] px-2 py-1 text-xs font-medium text-[#1B263B]"
+            >
+              {teamMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-xs text-[#1B263B]">{r.assignee}</span>
+          ),
       },
       {
         key: 'relatedProject',
@@ -138,7 +166,7 @@ export const TasksView: React.FC = () => {
         ),
       },
     ],
-    [toggleTaskStatus]
+    [toggleTaskStatus, updateTask, permissions.canReassignRecords, teamMembers]
   );
 
   return (
@@ -155,6 +183,7 @@ export const TasksView: React.FC = () => {
           type="button"
           onClick={() => {
             setNewIndustry(workspaceScope === 'all' ? (industryList[0]?.id ?? 'general') : workspaceScope);
+            setNewAssignedTo(activeEmployeeId || userProfile.id || '');
             setCreateOpen(true);
           }}
           className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#415A77] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#1B263B] active:scale-[0.98] sm:self-auto"
@@ -242,12 +271,30 @@ export const TasksView: React.FC = () => {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Assignee</label>
-              <input
-                type="text"
-                value={newAssignee}
-                onChange={(e) => setNewAssignee(e.target.value)}
-                className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
-              />
+              {permissions.canReassignRecords && teamMembers.length > 0 ? (
+                <select
+                  value={newAssignedTo}
+                  onChange={(e) => {
+                    setNewAssignedTo(e.target.value);
+                    const member = teamMembers.find((m) => m.id === e.target.value);
+                    if (member) setNewAssignee(member.name);
+                  }}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                >
+                  {teamMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={newAssignee}
+                  onChange={(e) => setNewAssignee(e.target.value)}
+                  className="w-full rounded-xl border border-[#D4C4A8] bg-[#F4F1DE] px-3 py-2 text-sm text-[#0D1B2A]"
+                />
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#0D1B2A]">Related Project</label>
